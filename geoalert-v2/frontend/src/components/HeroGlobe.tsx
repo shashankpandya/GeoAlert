@@ -101,25 +101,20 @@ export function HeroGlobe() {
     return () => { cancelled = true; cancelAnimationFrame(raf); map?.remove(); };
   }, []);
 
-  const total = (counts.alerts ?? 0) + (counts.world ?? 0);
   return (
-    <div className="ga-globe-wrap">
-      <div className="ga-globe-glow" aria-hidden="true" />
-      <div className="ga-globe" aria-hidden="true">
-        <div ref={ref} style={{ position: 'absolute', inset: 0 }} />
-        {!ready && <div className="ga-globe-loading"><span className="ga-spinner" style={{ width: 28, height: 28, borderWidth: 3 }} /></div>}
+    <div>
+      <div className="ga-globe-wrap">
+        <div className="ga-globe" aria-hidden="true">
+          <div ref={ref} style={{ position: 'absolute', inset: 0 }} />
+          {!ready && <div className="ga-globe-loading"><span className="ga-spinner" style={{ width: 28, height: 28, borderWidth: 3 }} /></div>}
+        </div>
       </div>
-
-      <Link href="/map" className="ga-float ga-float-a" aria-label="Open the live map">
-        <span className="ga-float-dot" aria-hidden="true" />
-        <span>
-          <strong>{counts.alerts === null && counts.world === null ? 'Live data' : `${total.toLocaleString()} events on Earth`}</strong>
-          <small>{counts.alerts !== null ? `${counts.alerts} official alerts` : 'Official alerts'}{counts.world !== null ? ` · ${counts.world} world events` : ''}</small>
-        </span>
-      </Link>
-      <div className="ga-float ga-float-b" aria-hidden="true">
-        <span aria-hidden="true">🖱️</span><small>Drag to spin the globe</small>
-      </div>
+      <p className="h-caption">
+        {counts.alerts === null && counts.world === null
+          ? 'Drag to rotate the globe.'
+          : `${(counts.alerts ?? 0).toLocaleString()} official alerts and ${(counts.world ?? 0).toLocaleString()} world events plotted. Drag to rotate. `}
+        <Link href="/map">Open the map</Link>
+      </p>
     </div>
   );
 }

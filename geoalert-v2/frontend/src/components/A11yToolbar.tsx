@@ -97,10 +97,7 @@ export function A11yToolbar({ inline = false }: { inline?: boolean }) {
         title="Display & accessibility"
         onClick={() => setOpen(o => !o)}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="4.5" r="2"/><path d="M5 8.5l7 1.5 7-1.5"/><path d="M12 10v5"/><path d="M9 21l3-6 3 6"/>
-        </svg>
-        <span className="ga-nav-hide-sm">Display</span>
+        <span>Display</span>
       </button>
       {open && <div className="ga-popover" role="region" aria-label="Display and accessibility settings">{body}</div>}
     </div>

@@ -56,15 +56,13 @@ function minimalToAlert(m: MinimalAlert): Alert {
 }
 
 const svg = { fill:'none', stroke:'currentColor', strokeLinecap:'round', strokeLinejoin:'round', 'aria-hidden':true } as const;
-const PinIcon = () => <svg width="12" height="12" viewBox="0 0 24 24" strokeWidth="2" {...svg}><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>;
-const ClockIcon = () => <svg width="12" height="12" viewBox="0 0 24 24" strokeWidth="2" {...svg}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
-const SearchIcon = () => <svg width="15" height="15" viewBox="0 0 24 24" strokeWidth="2" {...svg}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
-const BellIcon = () => <svg width="36" height="36" viewBox="0 0 24 24" strokeWidth="1.25" {...svg}><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>;
-const RefreshIcon = ({ spin }: { spin?: boolean }) => <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2" {...svg} style={spin ? { animation:'spin .8s linear infinite' } : undefined}><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>;
-const DownloadIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2" {...svg}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
-const CheckIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.5" {...svg}><polyline points="20 6 9 17 4 12"/></svg>;
-const ListIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2" {...svg}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>;
-const MapIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2" {...svg}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>;
+const PinIcon = () => null;
+const ClockIcon = () => null;
+const SearchIcon = () => null;
+const BellIcon = () => null;
+const RefreshIcon = (_: { spin?: boolean }) => null; // eslint-disable-line @typescript-eslint/no-unused-vars
+const ListIcon = () => null;
+const MapIcon = () => null;
 
 export default function MapPage() {
   const [usAlerts, setAllAlerts] = useState<Alert[]>([]);
@@ -224,12 +222,11 @@ export default function MapPage() {
                 )}
               </div>
               <div style={{ display:'flex', gap:6 }}>
-                <button onClick={() => load(true)} disabled={refreshing} className="ga-icon-btn" aria-label="Refresh alerts" title="Refresh now">
-                  <RefreshIcon spin={refreshing} />
+                <button onClick={() => load(true)} disabled={refreshing} className="ga-btn ga-btn-ghost ga-btn-sm" title="Check for new alerts now">
+                  {refreshing ? 'Refreshing…' : 'Refresh'}
                 </button>
-                <button onClick={handleDownload} disabled={downloadingOffline || usAlerts.length === 0 || !!cachedFrom} className="ga-icon-btn"
-                  aria-label={offlineDownloaded ? 'Saved for offline use' : 'Save alerts for offline use'} title="Save alerts for offline use">
-                  {downloadingOffline ? <span className="ga-spinner" style={{ width:14, height:14 }} /> : offlineDownloaded ? <CheckIcon /> : <DownloadIcon />}
+                <button onClick={handleDownload} disabled={downloadingOffline || usAlerts.length === 0 || !!cachedFrom} className="ga-btn ga-btn-ghost ga-btn-sm" title="Keep these alerts readable without internet">
+                  {downloadingOffline ? 'Saving…' : offlineDownloaded ? 'Saved' : 'Save offline'}
                 </button>
               </div>
             </div>
@@ -253,7 +250,7 @@ export default function MapPage() {
                 placeholder="Search by event or place…"
                 value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
                 style={{
-                  width:'100%', height:40, padding:'0 34px 0 34px',
+                  width:'100%', height:40, padding:'0 34px 0 12px',
                   background:'var(--surface-2)', border:'1px solid var(--border)',
                   borderRadius:'var(--radius-sm)', fontSize:'0.9rem', color:'var(--text-primary)',
                 }}
