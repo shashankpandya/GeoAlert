@@ -572,3 +572,13 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .st-stat > div:first-child { font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
 .st-stat > div:last-child { font-size:.75rem; color:var(--text-muted); font-weight:600; text-transform:capitalize; margin-top:4px; }
 @media (max-width:520px) { .st-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } .st-stat:nth-child(4) { border-left:0; } .st-stat:nth-child(n+4) { border-top:1px solid var(--border); } }
+
+/* Home: emergency numbers and sources */
+.h-nums { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 32px; margin-bottom:14px; }
+.h-nums > div { display:flex; align-items:baseline; gap:14px; border-top:1px solid var(--border); padding-top:10px; }
+.h-nums dt { font-family:var(--font-serif),Georgia,serif; font-weight:600; font-size:1.7rem; min-width:4.2ch; color:var(--text-primary); }
+.h-nums dd { color:var(--text-secondary); font-size:.94rem; line-height:1.5; margin:0; }
+.h-sources { list-style:none; padding:0; margin:0; display:grid; gap:12px; }
+.h-sources li { border-top:1px solid var(--border); padding-top:10px; color:var(--text-secondary); line-height:1.6; font-size:.94rem; }
+.h-sources b { color:var(--text-primary); }
+@media (max-width:760px){ .h-nums { grid-template-columns:minmax(0,1fr); } }

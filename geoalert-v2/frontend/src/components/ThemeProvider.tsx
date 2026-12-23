@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useSyncExternalStore } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -18,23 +18,29 @@ const ThemeContext = createContext<ThemeContextValue>({
   mounted: false,
 });
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('dark');
-  const [mounted, setMounted] = useState(false);
+const listeners = new Set<() => void>();
+const subscribeTheme = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb); }; };
+const noopSubscribe = () => () => {};
 
-  useEffect(() => {
-    const stored = localStorage.getItem('ga-theme') as Theme | null;
-    const osPrefer = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    const initial = stored ?? osPrefer;
-    setThemeState(initial);
-    document.documentElement.setAttribute('data-theme', initial);
-    setMounted(true);
-  }, []);
+// The boot script in layout.tsx sets data-theme before first paint; read it from there.
+function readTheme(): Theme {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'light' || attr === 'dark') return attr;
+  try {
+    const stored = localStorage.getItem('ga-theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch { /* storage blocked */ }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, (): Theme => 'dark');
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
 
   const setTheme = (next: Theme) => {
-    setThemeState(next);
-    try { localStorage.setItem('ga-theme', next); } catch {}
+    try { localStorage.setItem('ga-theme', next); } catch { /* storage blocked */ }
     document.documentElement.setAttribute('data-theme', next);
+    listeners.forEach(l => l());
   };
   const toggle = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 

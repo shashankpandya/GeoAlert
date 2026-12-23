@@ -1,5 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { calculateFreshness } from '@/types';
+import { describe, it, expect } from 'vitest';
 
 // MapView keyboard tests - pure logic tests (no DOM/MapLibre needed)
 

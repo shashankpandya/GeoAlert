@@ -63,6 +63,24 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="h-sec" aria-labelledby="num-h">
+        <div className="ga-container h-cols">
+          <div>
+            <h2 id="num-h" className="h-h2">Emergency numbers</h2>
+            <p className="h-sub">Call these first. GeoAlert is for information only.</p>
+          </div>
+          <div>
+            <dl className="h-nums">
+              <div><dt>112</dt><dd>India: one number for police, fire and ambulance</dd></div>
+              <div><dt>108</dt><dd>India: emergency ambulance</dd></div>
+              <div><dt>1078</dt><dd>India: disaster management helpline</dd></div>
+              <div><dt>911</dt><dd>United States and Canada</dd></div>
+            </dl>
+            <p className="h-quick"><Link href="/crisis">Numbers for more countries</Link> are in Crisis Mode.</p>
+          </div>
+        </div>
+      </section>
+
       <section className="h-sec" aria-labelledby="prep-h">
         <div className="ga-container h-cols">
           <div>
@@ -87,6 +105,21 @@ export default function Home() {
               <dd>GeoAlert only repeats what its sources publish and can be minutes behind. In danger, call your local emergency number first.</dd>
             </div>
           </dl>
+        </div>
+      </section>
+
+      <section className="h-sec" aria-labelledby="src-h">
+        <div className="ga-container h-cols">
+          <div>
+            <h2 id="src-h" className="h-h2">Where the data comes from</h2>
+            <p className="h-sub">Nothing is made up or scored by us. Every entry names its source.</p>
+          </div>
+          <ul className="h-sources">
+            <li><b>NDMA Sachet</b> — India’s national alert system: state disaster authorities and central agencies.</li>
+            <li><b>National Weather Service</b> — United States weather warnings.</li>
+            <li><b>USGS</b> — earthquakes of the past week, worldwide.</li>
+            <li><b>NASA EONET</b> — open natural events: storms, fires, volcanoes, floods.</li>
+          </ul>
         </div>
       </section>
     </div>

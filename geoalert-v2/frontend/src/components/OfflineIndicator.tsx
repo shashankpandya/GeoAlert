@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { processSyncQueue } from '@/lib/offline-db';
 
 interface OfflineIndicatorProps {
@@ -8,46 +8,39 @@ interface OfflineIndicatorProps {
   staleAlertCount?: number;
 }
 
+function subscribeOnline(cb: () => void) {
+  window.addEventListener('online', cb);
+  window.addEventListener('offline', cb);
+  return () => {
+    window.removeEventListener('online', cb);
+    window.removeEventListener('offline', cb);
+  };
+}
+
 export function useOnlineStatus(): boolean {
-  // Always start as true (matches server render), then sync after mount
-  const [isOnline, setIsOnline] = useState(true);
-
-  useEffect(() => {
-    // Sync actual value after hydration
-    setIsOnline(navigator.onLine);
-
-    const goOnline = () => setIsOnline(true);
-    const goOffline = () => setIsOnline(false);
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
-    return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
-    };
-  }, []);
-
-  return isOnline;
+  // The server render assumes online; the browser value is used after hydration.
+  return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
 
 export function OfflineIndicator({ lastSyncTime, staleAlertCount = 0 }: OfflineIndicatorProps) {
   const isOnline = useOnlineStatus();
   const [syncing, setSyncing] = useState(false);
   const [justRestored, setJustRestored] = useState(false);
-  // Track previous value to detect online restoration
-  const [prevOnline, setPrevOnline] = useState(true);
 
+  // Detect "came back online" from the browser event itself, not from an effect on state
   useEffect(() => {
-    if (isOnline && !prevOnline) {
-      // Just came back online
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onRestore = () => {
       setJustRestored(true);
       setSyncing(true);
       processSyncQueue().finally(() => {
         setSyncing(false);
-        setTimeout(() => setJustRestored(false), 3000);
+        timer = setTimeout(() => setJustRestored(false), 3000);
       });
-    }
-    setPrevOnline(isOnline);
-  }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
+    };
+    window.addEventListener('online', onRestore);
+    return () => { window.removeEventListener('online', onRestore); if (timer) clearTimeout(timer); };
+  }, []);
 
   // Hide when online and not showing restoration toast
   if (isOnline && !justRestored) return null;

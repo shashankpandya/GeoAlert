@@ -111,7 +111,7 @@ export function HeroGlobe() {
       </div>
       <p className="h-caption">
         {counts.alerts === null && counts.world === null
-          ? 'Drag to rotate the globe.'
+          ? 'Drag to rotate the globe. '
           : `${(counts.alerts ?? 0).toLocaleString()} official alerts and ${(counts.world ?? 0).toLocaleString()} world events plotted. Drag to rotate. `}
         <Link href="/map">Open the map</Link>
       </p>

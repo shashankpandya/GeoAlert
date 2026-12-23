@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { getBrowserLocation, toCoarseLocation, saveCoarseLocation } from '@/lib/location';
 import type { CoarseLocation } from '@/types';
 
@@ -8,15 +8,17 @@ interface LocationConsentProps {
 }
 
 export function LocationConsent({ onConsent }: LocationConsentProps) {
-  const [visible, setVisible] = useState(false);
+  // Read stored consent without setState-in-effect; the server render assumes consent so nothing flashes.
+  const hasConsent = useSyncExternalStore(
+    () => () => {},
+    () => { try { return !!localStorage.getItem('geoalert-location-consent'); } catch { return true; } },
+    () => true,
+  );
+  const [dismissed, setDismissed] = useState(false);
+  const visible = !hasConsent && !dismissed;
   const [manualInput, setManualInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    const hasConsent = localStorage.getItem('geoalert-location-consent');
-    if (!hasConsent) setVisible(true);
-  }, []);
 
   const handleApproximate = async () => {
     setLoading(true); setError('');
@@ -26,7 +28,7 @@ export function LocationConsent({ onConsent }: LocationConsentProps) {
       saveCoarseLocation(loc);
       localStorage.setItem('geoalert-location-consent', 'approximate');
       onConsent(loc);
-      setVisible(false);
+      setDismissed(true);
     } catch { setError('Could not get location. Please try again or enter manually.'); }
     finally { setLoading(false); }
   };
@@ -42,14 +44,14 @@ export function LocationConsent({ onConsent }: LocationConsentProps) {
       saveCoarseLocation(loc);
       localStorage.setItem('geoalert-location-consent', 'manual');
       onConsent(loc);
-      setVisible(false);
+      setDismissed(true);
     } catch { setError('Search failed. Please try again.'); }
     finally { setLoading(false); }
   };
 
   const handleSkip = () => {
     localStorage.setItem('geoalert-location-consent', 'skipped');
-    onConsent(null); setVisible(false);
+    onConsent(null); setDismissed(true);
   };
 
   if (!visible) return null;
