@@ -18,9 +18,9 @@ const SEV_LABEL: Record<Severity, string> = {
 };
 
 const FRESH: Record<string, { label: string; symbol: string; color: string; hint: string }> = {
-  fresh: { label: 'Current', symbol: '✓', color: 'var(--fresh-color)', hint: 'Issued within the last hour' },
-  aging: { label: 'Aging',   symbol: '!', color: 'var(--aging-color)', hint: 'Issued 1–2 hours ago — check the source for updates' },
-  stale: { label: 'Stale',   symbol: '✕', color: 'var(--stale-color)', hint: 'Issued over 2 hours ago — information may be outdated' },
+  fresh: { label: 'Current', symbol: '', color: 'var(--fresh-color)', hint: 'Issued within the last hour' },
+  aging: { label: 'Aging',   symbol: '', color: 'var(--aging-color)', hint: 'Issued 1–2 hours ago — check the source for updates' },
+  stale: { label: 'Stale',   symbol: '', color: 'var(--stale-color)', hint: 'Issued over 2 hours ago — information may be outdated' },
 };
 
 function fmt(iso: string) {
@@ -64,6 +64,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
 
   if (!alert) return null;
   const isWorld = alert.origin === 'world';
+  const isQuake = alert.category === 'earthquakes';
   const fs = isWorld ? 'fresh' : calculateFreshness(alert.effective);
   const fd = FRESH[fs];
   const sevVar = isWorld ? 'var(--accent)' : `var(--sev-${alert.severity})`;
@@ -99,26 +100,17 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
       <div className="ga-panel-backdrop" aria-hidden="true" onClick={onClose} />
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="adp-headline" onKeyDown={handleKey} className="ga-panel">
         {/* Header */}
-        <div style={{ padding: '16px 20px', borderBottom: `4px solid ${sevVar}`, background: isWorld ? 'var(--accent-subtle)' : `var(--sev-${alert.severity}-bg)`, flexShrink: 0 }}>
+        <div style={{ padding: '18px 20px 14px', borderLeft: `6px solid ${sevVar}`, borderBottom: '1px solid var(--border)', flexShrink: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              {!isWorld && <span className={`ga-badge ga-badge-${alert.severity}`} style={{ border: `1px solid ${sevVar}` }}>
-                <span className="sr-only">Severity: </span>{SEV_LABEL[alert.severity]}
-              </span>}
-              <span title={fd.hint} style={{
-                display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 10px',
-                borderRadius: 'var(--radius-full)', fontSize: '0.72rem', fontWeight: 700,
-                color: fd.color, border: `1px solid ${fd.color}`, background: 'var(--surface-1)',
-              }}>
-                {!isWorld && <span aria-hidden="true">{fd.symbol}</span>}
-                {isWorld ? <>🌐 World event · seen {timeAgo(alert.effective)}</> : <><span className="sr-only">Freshness: </span>{fd.label} · {timeAgo(alert.effective)}</>}
+            <p style={{ fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: isWorld ? 'var(--text-muted)' : sevVar }}>
+              {isWorld ? (isQuake ? 'Earthquake' : 'Natural event') : <><span className="sr-only">Severity: </span>{SEV_LABEL[alert.severity]}</>}
+              <span style={{ color: 'var(--text-muted)', fontWeight: 600, textTransform: 'none', letterSpacing: 0 }} title={fd.hint}>
+                {' · '}{isWorld ? `${isQuake ? 'occurred' : 'last seen'} ${timeAgo(alert.effective)}` : <><span className="sr-only">Freshness: </span>{fd.label}, {timeAgo(alert.effective)}</>}
               </span>
-            </div>
-            <button ref={closeRef} onClick={onClose} aria-label="Close alert details" className="ga-icon-btn" style={{ flexShrink: 0, background: 'var(--surface-1)' }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
+            </p>
+            <button ref={closeRef} onClick={onClose} className="ga-btn ga-btn-ghost ga-btn-sm" style={{ flexShrink: 0 }}>Close<span className="sr-only"> alert details</span></button>
           </div>
-          <h2 id="adp-headline" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 12, lineHeight: 1.25 }}>
+          <h2 id="adp-headline" style={{ fontFamily: 'var(--font-serif), Georgia, serif', fontSize: '1.5rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: 8, lineHeight: 1.2 }}>
             {alert.event}
           </h2>
         </div>
@@ -132,7 +124,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
           )}
           {isWorld && (
             <p role="note" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: 14, padding: '8px 12px', background: 'var(--accent-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-              This is an ongoing natural event tracked by NASA, not an emergency warning. For safety instructions follow your local authorities.
+              {isQuake ? 'Reported by the USGS from seismograph data. Magnitudes can be revised in the first hours. For safety instructions, follow your local authorities.' : 'An ongoing natural event tracked by NASA — not an emergency warning. For safety instructions, follow your local authorities.'}
             </p>
           )}
           {fs === 'stale' && !isWorld && (
@@ -159,7 +151,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
 
           {alert.areas?.length > 0 && (
             <section aria-labelledby="adp-areas" style={{ marginBottom: 20 }}>
-              <h3 id="adp-areas" className="ga-panel-section-title">{isWorld ? 'Category' : 'Affected areas'}</h3>
+              <h3 id="adp-areas" className="ga-panel-section-title">{isWorld ? (isQuake ? 'Location' : 'Type') : 'Affected areas'}</h3>
               <ul style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {alert.areas.map((area, i) => (
                   <li key={i} style={{ fontSize: '0.82rem', padding: '3px 10px', borderRadius: 'var(--radius-full)', background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>{area}</li>
@@ -171,7 +163,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
           <section aria-labelledby="adp-time" style={{ marginBottom: 20 }}>
             <h3 id="adp-time" className="ga-panel-section-title">Timing</h3>
             <dl style={{ fontSize: '0.88rem', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px' }}>
-              <dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>{isWorld ? 'Last observed' : 'Issued'}</dt>
+              <dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>{isWorld ? (isQuake ? 'Occurred' : 'Last observed') : 'Issued'}</dt>
               <dd><time dateTime={alert.effective}>{fmt(alert.effective)}</time></dd>
               {alert.expires && <><dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Expires</dt>
               <dd><time dateTime={alert.expires}>{fmt(alert.expires)}</time></dd></>}
@@ -190,7 +182,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
                     color: isOfficial ? 'var(--sev-minor-text)' : 'var(--text-muted)',
                     border: `1px solid ${isOfficial ? 'var(--sev-minor)' : 'var(--border)'}`,
                   }}>
-                    {isWorld ? 'NASA — natural event monitoring' : isOfficial ? '✓ Official source' : 'Community source — unverified'}
+                    {isWorld ? (isQuake ? 'USGS — earthquake monitoring' : 'NASA — natural event monitoring') : isOfficial ? 'Official source' : 'Community source — unverified'}
                   </span>
                   {verification && verification !== 'verified' && (
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>({verification})</span>
@@ -209,10 +201,9 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
         {/* Footer actions */}
         <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, flexShrink: 0, background: 'var(--surface-2)' }}>
           <button onClick={handleShare} className="ga-btn ga-btn-soft" style={{ flex: 1 }} aria-live="polite">
-            {copied ? '✓ Copied' : 'Share'}
+            {copied ? 'Copied' : 'Share'}
           </button>
           <button onClick={handleDownload} className="ga-btn ga-btn-ghost" style={{ flex: 1 }} aria-label="Download alert as GeoJSON">Download</button>
-          <button onClick={onClose} className="ga-btn ga-btn-primary" style={{ flex: 1 }}>Close</button>
         </div>
       </div>
     </>

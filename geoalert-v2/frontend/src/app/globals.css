@@ -547,3 +547,17 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .ga-globe .maplibregl-ctrl-attrib { font-size:9px; }
 .ga-globe-loading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; }
 .ga-page-title { font-family: var(--font-serif), Georgia, serif; font-weight: 600; letter-spacing: -0.01em; }
+
+/* Replay bar */
+.ga-replay { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:5; display:flex; align-items:center; gap:10px; padding:8px 10px; background:var(--surface-overlay, var(--surface-1)); backdrop-filter:blur(8px); border:1px solid var(--border-strong); border-radius:var(--radius-md); box-shadow:var(--shadow-md); max-width:calc(100% - 24px); }
+.ga-replay input[type=range] { width:min(320px, 38vw); accent-color:var(--accent); min-height:0; }
+.ga-replay-t { font-size:.8rem; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+@media (max-width:600px) { .ga-replay { flex-wrap:wrap; justify-content:center; bottom:8px; } .ga-replay input[type=range] { width:60vw; } }
+
+/* Plain long-form text (privacy etc.) */
+.h-prose { margin-bottom: 34px; line-height: 1.7; }
+.h-prose h2 { font-family: var(--font-serif), Georgia, serif; font-weight: 600; font-size: 1.35rem; margin-bottom: 10px; }
+.h-prose p, .h-prose li, .h-prose dd { color: var(--text-secondary); }
+.h-prose ul { padding-left: 20px; list-style: disc; } .h-prose li { margin-bottom: 6px; }
+.h-prose dt { font-weight: 700; color: var(--text-primary); margin-top: 14px; }
+.h-prose dd { margin: 2px 0 0; }

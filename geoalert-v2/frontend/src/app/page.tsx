@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { LiveAlertPreview } from '@/components/LiveAlertPreview';
 import { HeroGlobe } from '@/components/HeroGlobe';
+import { IndiaNow } from '@/components/IndiaNow';
 import { TopicCounts } from '@/components/TopicCounts';
 
 export const metadata: Metadata = {
@@ -16,21 +17,30 @@ export default function Home() {
         <div>
           <h1 id="hero-h" className="h-title">What is happening on Earth, right now.</h1>
           <p className="h-lede">
-            Active weather warnings from the US National Weather Service and open natural events tracked by NASA,
-            on one map. Each one says who issued it, how recent it is and what to do.
+            Earthquakes, storms, floods and fires on one map, starting with India. Each entry says who reported it, how recent it is and what to do.
           </p>
           <form action="/map" method="get" role="search" className="h-search">
             <label htmlFor="hero-q">Search a place or event</label>
             <div>
-              <input id="hero-q" name="q" type="search" autoComplete="off" placeholder="Texas, wildfire, Japan" />
+              <input id="hero-q" name="q" type="search" autoComplete="off" placeholder="Kerala, earthquake, Japan" />
               <button type="submit" className="ga-btn ga-btn-primary">Search</button>
             </div>
           </form>
           <p className="h-quick">
-            In a hurry? <Link href="/crisis">Crisis Mode</Link> is a text-only list that loads on a weak connection and can check whether an alert covers where you are.
+            <Link href="/map?region=india">Open the India map</Link>. In a hurry? <Link href="/crisis">Crisis Mode</Link> is a text-only list that loads on a weak connection and can check whether an alert covers where you are.
           </p>
         </div>
         <div className="h-globe"><HeroGlobe /></div>
+      </section>
+
+      <section className="h-sec" aria-labelledby="india-h">
+        <div className="ga-container h-cols">
+          <div>
+            <h2 id="india-h" className="h-h2">In and around India</h2>
+            <p className="h-sub">Earthquakes from the USGS and open events from NASA over the past week, newest first.</p>
+          </div>
+          <div><IndiaNow /></div>
+        </div>
       </section>
 
       <section className="h-sec" aria-labelledby="now-h">

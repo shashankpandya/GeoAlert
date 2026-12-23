@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback, KeyboardEvent } from '
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Map as MLMap, MapMouseEvent, GeoJSONSource, ExpressionSpecification } from 'maplibre-gl';
 import { AlertFeatureCollection, GeographicCoordinates, Severity } from '@/types';
+import { INDIA_BBOX } from '@/lib/quakes';
 
 interface MapViewProps {
   alerts: AlertFeatureCollection;
@@ -12,7 +13,7 @@ interface MapViewProps {
   onAlertSelect: (alertId: string) => void;
   offlineMode?: boolean;
   /** Where to look: continental US (alerts) or the whole world (global events) */
-  view?: 'us' | 'world';
+  view?: 'us' | 'world' | 'india';
 }
 
 const SEV_COLORS: Record<Severity, string> = {
@@ -61,8 +62,10 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
       const map = new ml.Map({
         container: containerRef.current!,
         style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: 'OpenStreetMap' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] },
-        center: userLocation ? [userLocation.longitude, userLocation.latitude] : view === 'world' ? [10, 22] : [-98.58, 39.83],
-        zoom: view === 'world' ? 1.6 : 4, keyboard: true,
+        ...(view === 'india' && !userLocation
+          ? { bounds: [[INDIA_BBOX[0], INDIA_BBOX[1]], [INDIA_BBOX[2], INDIA_BBOX[3]]] as [[number, number], [number, number]], fitBoundsOptions: { padding: 12 } }
+          : { center: (userLocation ? [userLocation.longitude, userLocation.latitude] : view === 'world' ? [10, 22] : [-98.58, 39.83]) as [number, number], zoom: view === 'world' ? 1.6 : 4 }),
+        keyboard: true,
         attributionControl: { compact: true },
       });
       m = map;
@@ -113,7 +116,8 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !loaded) return;
-    if (firstView.current) { firstView.current = false; if (view === 'us') return; }
+    if (firstView.current) { firstView.current = false; return; } // the constructor already framed the initial view
+    if (view === 'india') { m.fitBounds([[INDIA_BBOX[0], INDIA_BBOX[1]], [INDIA_BBOX[2], INDIA_BBOX[3]]], { padding: 12, duration: 1200 }); return; }
     m.flyTo(view === 'world' ? { center: [10, 22], zoom: 1.6, duration: 1200 } : { center: [-98.58, 39.83], zoom: 4, duration: 1200 });
   }, [view, loaded]);
 

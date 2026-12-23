@@ -15,6 +15,7 @@ export const WORLD_CATEGORIES: { id: string; label: string; query: string }[] = 
   { id: 'volcanoes', label: 'Volcanoes', query: 'volcano' },
   { id: 'floods', label: 'Floods', query: 'flood' },
   { id: 'seaLakeIce', label: 'Sea & lake ice', query: 'iceberg' },
+  { id: 'earthquakes', label: 'Earthquakes', query: 'earthquake' },
   { id: 'drought', label: 'Drought', query: 'drought' },
 ];
 
@@ -27,7 +28,7 @@ interface EonetEvent {
 
 /** Open natural events worldwide from NASA EONET, shaped like our Alert so every view can reuse them. */
 export async function fetchWorldEvents(limit = 150, timeoutMs = 12000): Promise<Alert[]> {
-  const res = await fetch(`${EONET}?status=open&limit=${limit}`, { signal: AbortSignal.timeout(timeoutMs) });
+  const res = await fetch(`${EONET}?status=open&limit=${limit}&format=json`, { signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new Error(`EONET ${res.status}`);
   const data: { events: EonetEvent[] } = await res.json();
   const out: Alert[] = [];

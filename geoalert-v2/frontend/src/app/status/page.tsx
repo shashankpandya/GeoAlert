@@ -38,7 +38,7 @@ export default function StatusPage() {
       ping(`${API_BASE}/health`),
       ping(`${API_BASE}/api/alerts?limit=1`),
       ping(`${API_BASE}/api/admin/dashboard`, 9000),
-      ping('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=1', 9000),
+      ping('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=1&format=json', 9000),
     ]);
     let d: Dashboard | null = null;
     if (dashboard.ok && dashboard.res) { try { d = await dashboard.res.json(); } catch { d = null; } }

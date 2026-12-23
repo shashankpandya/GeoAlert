@@ -8,6 +8,7 @@ import { calculateFreshness } from '@/types';
 import { AlertDetailsPanel } from '@/components/AlertDetailsPanel';
 import { saveOfflinePackage, getSetting } from '@/lib/offline-db';
 import { hasRealLocation, placeMatcher } from '@/lib/geo';
+import { fetchQuakes, inIndiaRegion } from '@/lib/quakes';
 import { fetchAlerts, describeFetchError, timeAgo } from '@/lib/api';
 import { fetchWorldEvents } from '@/lib/eonet';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
@@ -68,11 +69,14 @@ export default function MapPage() {
   const [usAlerts, setAllAlerts] = useState<Alert[]>([]);
   const [worldEvents, setWorldEvents] = useState<Alert[]>([]);
   const [worldState, setWorldState] = useState<'loading' | 'ok' | 'error'>('loading');
-  const [layer, setLayer] = useState<'alerts' | 'world' | 'both'>('alerts');
-  const layerChosen = useRef(false);
+  // India first: that is where most of our users are. "World" shows everything, "United States" the NWS warnings.
+  const [region, setRegion] = useState<'india' | 'world' | 'us'>('india');
+  const layer: 'alerts' | 'world' | 'both' = region === 'us' ? 'alerts' : region === 'world' ? 'both' : 'world';
+  const [replay, setReplay] = useState<{ start: number; end: number; t: number; playing: boolean } | null>(null);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [severityFilter, setSeverityFilter] = useState<Severity | 'all'>('all');
-  const [loading, setLoading] = useState(true);
+  const [usLoading, setLoading] = useState(true);
+  const loading = region === 'us' ? usLoading : worldState === 'loading'; // India/World views must not wait on the US alert service
   const [refreshing, setRefreshing] = useState(false);
   const [lastFetch, setLastFetch] = useState<Date | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -120,12 +124,32 @@ export default function MapPage() {
     return () => clearInterval(iv);
   }, [load]);
 
-  const allAlerts = useMemo(() => layer === 'alerts' ? usAlerts : layer === 'world' ? worldEvents : [...usAlerts, ...worldEvents], [layer, usAlerts, worldEvents]);
+  const baseAlerts = useMemo(() => layer === 'alerts' ? usAlerts : layer === 'world' ? worldEvents : [...usAlerts, ...worldEvents], [layer, usAlerts, worldEvents]);
+  const allAlerts = useMemo(() => {
+    let l = region === 'india' ? baseAlerts.filter(a => inIndiaRegion(a.geometry)) : baseAlerts;
+    if (replay) l = l.filter(a => { const t = +new Date(a.effective); return t >= replay.start && t <= replay.t; });
+    return l;
+  }, [baseAlerts, region, replay]);
+
+  // Replay: step through the past 7 days and watch events appear.
+  useEffect(() => {
+    if (!replay?.playing) return;
+    const iv = setInterval(() => setReplay(r => {
+      if (!r || !r.playing) return r;
+      const t = Math.min(r.end, r.t + (r.end - r.start) / 120);
+      return { ...r, t, playing: t < r.end };
+    }), 100);
+    return () => clearInterval(iv);
+  }, [replay?.playing]);
+  const startReplay = () => { const end = Date.now(); setReplay({ start: end - 7 * 864e5, end, t: end - 7 * 864e5, playing: true }); setSelectedId(undefined); };
   useEffect(() => {
     let alive = true;
-    const run = () => fetchWorldEvents()
-      .then(ev => { if (alive) { setWorldEvents(ev); setWorldState('ok'); } })
-      .catch(() => { if (alive) setWorldState(prev => (prev === 'ok' ? 'ok' : 'error')); });
+    const run = () => Promise.allSettled([fetchWorldEvents(), fetchQuakes()]).then(([ev, qk]) => {
+      if (!alive) return;
+      const merged = [...(ev.status === 'fulfilled' ? ev.value : []), ...(qk.status === 'fulfilled' ? qk.value : [])];
+      if (merged.length) { setWorldEvents(merged); setWorldState('ok'); }
+      else setWorldState(prev => (prev === 'ok' ? 'ok' : 'error'));
+    });
     run();
     const iv = setInterval(run, 10 * 60 * 1000);
     return () => { alive = false; clearInterval(iv); };
@@ -134,15 +158,15 @@ export default function MapPage() {
   // Deep links from the home page: /map?q=wildfire&layer=world
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
-    const q = sp.get('q'); const l = sp.get('layer');
+    const q = sp.get('q'); const l = sp.get('layer'); const r = sp.get('region');
+    let saved: string | null = null; try { saved = localStorage.getItem('ga-region'); } catch { /* ignore */ }
     if (q) setSearchQuery(q); // eslint-disable-line react-hooks/set-state-in-effect -- one-time read of the URL
-    if (l === 'world' || l === 'alerts' || l === 'both') { setLayer(l); layerChosen.current = true; }
+    if (r === 'india' || r === 'world' || r === 'us') setRegion(r);
+    else if (l === 'alerts') setRegion('us');
+    else if (l === 'world' || l === 'both' || q) setRegion('world'); // a search from elsewhere should not be hidden by the India filter
+    else if (saved === 'india' || saved === 'world' || saved === 'us') setRegion(saved);
   }, []);
 
-  // If there are no official alerts right now, start on the world view so the page is never empty
-  useEffect(() => {
-    if (!loading && !layerChosen.current && usAlerts.length === 0 && worldEvents.length > 0) setLayer('world'); // eslint-disable-line react-hooks/set-state-in-effect
-  }, [loading, usAlerts.length, worldEvents.length]);
 
   const alertsById = useMemo(() => new Map(allAlerts.map(a => [String(a.id), a])), [allAlerts]);
   const geoAlerts = useMemo(() => (allAlerts.length ? alertsToGeoJSON(allAlerts) : EMPTY), [allAlerts]);
@@ -232,15 +256,18 @@ export default function MapPage() {
             </div>
 
             <div className="ga-seg" role="group" aria-label="What to show" style={{ marginBottom:10 }}>
-              {([['alerts', `US alerts (${usAlerts.length})`], ['world', `World events${worldState === 'ok' ? ` (${worldEvents.length})` : ''}`], ['both', 'Both']] as const).map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={layer === k} onClick={() => { layerChosen.current = true; setLayer(k); }}>{label}</button>
+              {([['india', 'India'], ['world', 'World'], ['us', 'United States']] as const).map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={region === k} onClick={() => { setRegion(k); setReplay(null); try { localStorage.setItem('ga-region', k); } catch { /* ignore */ } }}>{label}</button>
               ))}
             </div>
-            {layer !== 'alerts' && (
-              <p style={{ fontSize:'0.74rem', color:'var(--text-muted)', marginBottom:10, lineHeight:1.5 }}>
-                {worldState === 'error' ? 'World events could not be loaded right now.' : 'World events come from NASA EONET: ongoing natural events, not emergency warnings.'}
+            {region === 'india' && (
+              <p style={{ fontSize:'0.78rem', color:'var(--text-secondary)', marginBottom:10, lineHeight:1.55 }}>
+                Earthquakes (USGS) and natural events (NASA) in and around India. India’s official weather warnings are not connected yet — for those, see{' '}
+                <a href="https://mausam.imd.gov.in/" target="_blank" rel="noopener noreferrer">IMD<span className="sr-only"> (opens in a new tab)</span></a> and{' '}
+                <a href="https://sachet.ndma.gov.in/" target="_blank" rel="noopener noreferrer">NDMA Sachet<span className="sr-only"> (opens in a new tab)</span></a>.
               </p>
             )}
+            {region === 'world' && worldState === 'error' && <p style={{ fontSize:'0.78rem', color:'var(--sev-moderate-text)', marginBottom:10 }}>NASA and USGS data could not be loaded right now.</p>}
 
             <div style={{ position:'relative', marginBottom:10 }}>
               <label htmlFor="alert-search" className="sr-only">Search alerts or areas</label>
@@ -301,11 +328,11 @@ export default function MapPage() {
               <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'40px 16px', textAlign:'center' }}>
                 <div style={{ color:'var(--text-subtle)', marginBottom:14, opacity:.7 }}><BellIcon /></div>
                 <p style={{ fontWeight:700, marginBottom:6 }}>
-                  {q ? 'No matching alerts' : allAlerts.length === 0 ? (fetchError ? 'Could not load alerts' : 'No active alerts right now') : `No ${severityFilter} alerts`}
+                  {q ? 'No matching alerts' : allAlerts.length === 0 ? (region !== 'us' ? (worldState === 'error' ? 'Could not load events' : region === 'india' ? 'Nothing in the region this week' : 'Nothing to show') : fetchError ? 'Could not load alerts' : 'No active alerts right now') : `No ${severityFilter} alerts`}
                 </p>
                 <p style={{ fontSize:'0.82rem', color:'var(--text-muted)', lineHeight:1.6, maxWidth:260 }}>
                   {q ? 'Try a different search term.'
-                    : allAlerts.length === 0 ? (fetchError ? 'Check your connection, then try again.' : 'Good news — nothing is currently reported by our sources. This page checks again every 2 minutes.')
+                    : allAlerts.length === 0 ? (region !== 'us' ? (worldState === 'error' ? 'NASA and USGS did not respond. Check your connection and try Refresh.' : 'USGS lists no earthquakes of magnitude 2.5 or more here in the past 7 days, and NASA has no open events. Try World.') : fetchError ? 'Check your connection, then try again.' : 'Good news — nothing is currently reported by our sources. This page checks again every 2 minutes.')
                     : `There ${allAlerts.length === 1 ? 'is 1 alert' : `are ${allAlerts.length} alerts`} at other severities.`}
                 </p>
                 {(q || severityFilter !== 'all') && (
@@ -339,7 +366,7 @@ export default function MapPage() {
                               ? <span className="ga-badge" style={{ background:'var(--accent-subtle)', color:'var(--accent-text)' }}>{alert.areas?.[0] ?? 'Event'}</span>
                               : <span className={`ga-badge ga-badge-${alert.severity}`}>{alert.severity}</span>}
                             <span style={{ fontSize:'0.72rem', fontWeight:600, color:freshColor, whiteSpace:'nowrap' }}>
-                              {alert.origin === 'world' ? `seen ${timeAgo(alert.effective as string)}` : <>{timeAgo(alert.effective as string)}{fresh === 'stale' ? ' · stale' : ''}</>}
+                              {alert.origin === 'world' ? timeAgo(alert.effective as string) : <>{timeAgo(alert.effective as string)}{fresh === 'stale' ? ' · stale' : ''}</>}
                             </span>
                           </div>
                           <div style={{ fontWeight:700, fontSize:'0.95rem', color:'var(--text-primary)', lineHeight:1.3, marginBottom:5 }}>{alert.event}</div>
@@ -351,7 +378,7 @@ export default function MapPage() {
                           )}
                           {alert.source && (
                             <div style={{ fontSize:'0.72rem', color: alert.source.classification === 'official' ? 'var(--sev-minor-text)' : 'var(--text-muted)', marginTop:5, fontWeight:600 }}>
-                              {alert.origin === 'world' ? '🌐 World event' : alert.source.classification === 'official' ? '✓ Official' : '○ Community'} · <span style={{ fontWeight:400 }}>{alert.source.displayName}</span>
+                              {alert.origin === 'world' ? (alert.category === 'earthquakes' ? 'Earthquake' : 'Natural event') : alert.source.classification === 'official' ? 'Official' : 'Community'} · <span style={{ fontWeight:400 }}>{alert.source.displayName}</span>
                             </div>
                           )}
                         </button>
@@ -366,10 +393,26 @@ export default function MapPage() {
 
         {/* ── Map ── */}
         <div className="ga-map-canvas">
-          <MapView alerts={geoAlerts} view={layer === 'alerts' ? 'us' : 'world'} selectedAlertId={selectedId}
+          <MapView alerts={geoAlerts} view={region === 'us' ? 'us' : region} selectedAlertId={selectedId}
             onAlertSelect={(id) => { handleSelect(id); }} offlineMode={!!cachedFrom} />
+          <div className="ga-replay" role="group" aria-label="Replay the last 7 days">
+            {!replay ? (
+              <button type="button" className="ga-btn ga-btn-sm ga-btn-primary" onClick={startReplay} disabled={baseAlerts.length === 0}>Replay the last 7 days</button>
+            ) : (
+              <>
+                <button type="button" className="ga-btn ga-btn-sm ga-btn-ghost" onClick={() => setReplay(r => r && (r.t >= r.end ? { ...r, t: r.start, playing: true } : { ...r, playing: !r.playing }))}>
+                  {replay.playing ? 'Pause' : replay.t >= replay.end ? 'Again' : 'Play'}
+                </button>
+                <label className="sr-only" htmlFor="replay-t">Time</label>
+                <input id="replay-t" type="range" min={replay.start} max={replay.end} step={(replay.end - replay.start) / 400} value={replay.t}
+                  onChange={e => setReplay(r => r && { ...r, t: +e.target.value, playing: false })} />
+                <output className="ga-replay-t">{new Date(replay.t).toLocaleDateString([], { day: 'numeric', month: 'short' })} · {allAlerts.length} shown</output>
+                <button type="button" className="ga-btn ga-btn-sm ga-btn-ghost" onClick={() => setReplay(null)}>Live</button>
+              </>
+            )}
+          </div>
           <div className="ga-nav-hide-sm" style={{
-            position:'absolute', bottom:22, left:12, pointerEvents:'none',
+            position:'absolute', bottom:66, left:12, pointerEvents:'none',
             background:'var(--surface-overlay)', backdropFilter:'blur(8px)',
             border:'1px solid var(--border)', borderRadius:'var(--radius-sm)',
             padding:'6px 10px', fontSize:'0.72rem', color:'var(--text-muted)',

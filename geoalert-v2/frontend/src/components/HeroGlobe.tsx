@@ -48,7 +48,7 @@ export function HeroGlobe() {
           sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 6, attribution: '© OpenStreetMap contributors' } },
           layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
         },
-        center: [-40, 22], zoom: fitZoom(ref.current), minZoom: 0.5, maxZoom: 4,
+        center: [60, 22], zoom: fitZoom(ref.current), minZoom: 0.5, maxZoom: 4,
         attributionControl: { compact: true }, keyboard: false, cooperativeGestures: true,
         dragRotate: false, pitchWithRotate: false, touchPitch: false,
       } as ConstructorParameters<typeof ml.Map>[0]);

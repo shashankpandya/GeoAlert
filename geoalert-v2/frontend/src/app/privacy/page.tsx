@@ -1,108 +1,75 @@
 'use client';
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { clearOfflineAlerts, putSetting } from '@/lib/offline-db';
+
+type Done = '' | 'location' | 'alerts' | 'display';
 
 export default function PrivacyPage() {
-  const [cleared, setCleared] = useState(false);
+  const [done, setDone] = useState<Done>('');
+  const flash = (d: Done) => { setDone(d); setTimeout(() => setDone(''), 3500); };
 
-  const handleClear = () => {
-    try {
-      localStorage.removeItem('geoalert-location');
-      localStorage.removeItem('geoalert-location-consent');
-      setCleared(true);
-      setTimeout(() => setCleared(false), 3000);
-    } catch {}
+  const clearLocation = () => {
+    try { ['geoalert-location', 'geoalert-location-consent'].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem('geoalert-crisis-pos'); } catch { /* storage blocked */ }
+    flash('location');
   };
+  const clearAlerts = async () => { try { await clearOfflineAlerts(); await putSetting('offline_package', null); } catch { /* none saved */ } flash('alerts'); };
+  const clearDisplay = () => { try { ['geoalert-a11y-prefs', 'ga-theme', 'ga-region'].forEach(k => localStorage.removeItem(k)); } catch { /* ignore */ } flash('display'); };
 
   return (
-    <div style={{ maxWidth: 780, margin: '0 auto', padding: 'clamp(24px, 5vw, 48px) 20px' }}>
-      <div style={{ marginBottom: 32 }}>
-        <h1 className="ga-page-title" style={{ marginBottom: 8 }}>
-          Privacy Policy
-        </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-          How GeoAlert handles your data — and how it doesn&apos;t.
-        </p>
-      </div>
+    <div className="ga-container" style={{ maxWidth: 760, paddingTop: 'clamp(28px,5vw,56px)', paddingBottom: 64 }}>
+      <h1 className="ga-page-title" style={{ fontSize: 'clamp(1.8rem,4vw,2.5rem)', marginBottom: 10 }}>Privacy</h1>
+      <p style={{ fontSize: '1.05rem', lineHeight: 1.65, color: 'var(--text-secondary)', marginBottom: 36 }}>
+        GeoAlert has no accounts, no ads and no analytics. Everything below is what the site actually does,
+        so you can check it against your browser’s developer tools.
+      </p>
 
-      {[
-        {
-          id: 'location',
-          title: 'Location Data',
-          content: 'GeoAlert uses your approximate location (rounded to ±1km) only to filter relevant alerts. Precise GPS coordinates are never sent to our servers, never stored in databases, and never logged.',
-          list: null,
-        },
-        {
-          id: 'storage',
-          title: 'Local Storage',
-          content: 'Alert data cached offline is stored only in your browser\'s IndexedDB. It never leaves your device unless you explicitly share it. You can clear it at any time below.',
-          list: null,
-        },
-        {
-          id: 'rights',
-          title: 'Your Rights',
-          content: null,
-          list: [
-            'Export all data associated with your session',
-            'Delete your account and all associated data within 30 days',
-            'Revoke location consent at any time — no penalty',
-          ],
-        },
-        {
-          id: 'tracking',
-          title: 'What We Don\'t Do',
-          content: null,
-          list: [
-            'No advertising or third-party analytics',
-            'No selling or sharing of location data',
-            'No fingerprinting or cross-site tracking',
-            'No server-side storage of precise GPS coordinates',
-          ],
-        },
-      ].map(section => (
-        <section
-          key={section.id}
-          aria-labelledby={`${section.id}-heading`}
-          className="ga-card"
-          style={{ marginBottom: 16, padding: '20px 24px' }}
-        >
-          <h2 id={`${section.id}-heading`} style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 10 }}>
-            {section.title}
-          </h2>
-          {section.content && (
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.7 }}>{section.content}</p>
-          )}
-          {section.list && (
-            <ul style={{ paddingLeft: 20, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 2 }}>
-              {section.list.map((item, i) => <li key={i}>{item}</li>)}
-            </ul>
-          )}
-        </section>
-      ))}
+      <section aria-labelledby="p-device" className="h-prose">
+        <h2 id="p-device">What stays on your device</h2>
+        <dl>
+          <dt>Your location</dt>
+          <dd>Only if you press “Use my location”. It is rounded to about 1 km and kept in your browser. The matching against alert areas happens on your device — the coordinates are never sent to GeoAlert.</dd>
+          <dt>Saved alerts</dt>
+          <dd>If you choose “Save alerts on this device”, a copy is kept in your browser’s storage so it can be read offline.</dd>
+          <dt>Display choices</dt>
+          <dd>Theme, text size, contrast, motion and your last map region are saved in your browser so they are remembered next time.</dd>
+        </dl>
+      </section>
 
-      {/* Actions */}
-      <section aria-labelledby="actions-heading" className="ga-card" style={{ padding: '20px 24px', marginTop: 24 }}>
-        <h2 id="actions-heading" style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Data Controls</h2>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <a href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/user/export`} className="ga-btn ga-btn-primary ga-btn-lg">
-            Export my data
-          </a>
-          <button
-            onClick={handleClear}
-            aria-live="polite"
-            className={`ga-btn ga-btn-lg ${cleared ? 'ga-btn-ghost' : 'ga-btn-danger'}`}
-          >
-            {cleared ? '✓ Cleared' : 'Clear location data'}
-          </button>
+      <section aria-labelledby="p-third" className="h-prose">
+        <h2 id="p-third">Who else sees a request from you</h2>
+        <p>Loading the map and alerts means your browser contacts other services directly. Each one can see your IP address and the page you are on, as with any website:</p>
+        <ul>
+          <li><strong>OpenStreetMap</strong> — map tiles.</li>
+          <li><strong>NASA EONET</strong> and the <strong>USGS</strong> — natural events and earthquakes.</li>
+          <li><strong>The GeoAlert alert service</strong> — US weather warnings (National Weather Service data). It receives no location from you.</li>
+          <li><strong>Google Fonts</strong>, fetched once when the site is built and served from our own address afterwards.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="p-not" className="h-prose">
+        <h2 id="p-not">What we don’t do</h2>
+        <ul>
+          <li>No advertising, tracking pixels or third-party analytics.</li>
+          <li>No cookies.</li>
+          <li>No selling or sharing of location, because we never receive it.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="p-ctl" className="h-prose">
+        <h2 id="p-ctl">Remove what is stored</h2>
+        <p>Each button deletes that data from this browser immediately.</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+          <button type="button" className="ga-btn ga-btn-ghost" onClick={clearLocation}>Forget my location</button>
+          <button type="button" className="ga-btn ga-btn-ghost" onClick={clearAlerts}>Delete saved alerts</button>
+          <button type="button" className="ga-btn ga-btn-ghost" onClick={clearDisplay}>Reset display choices</button>
         </div>
-        <p style={{ marginTop: 12, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-          Data exports are provided within 60 seconds. Account deletion is processed within 30 days.
+        <p role="status" style={{ minHeight: '1.5em', marginTop: 10, fontWeight: 600 }}>
+          {done === 'location' && 'Location removed.'}{done === 'alerts' && 'Saved alerts deleted.'}{done === 'display' && 'Display choices reset. Reload to see the defaults.'}
         </p>
       </section>
 
-      <div style={{ marginTop: 32, fontSize: '0.8rem', color: 'var(--text-subtle)' }}>
-        <Link href="/" style={{ color: 'var(--text-muted)' }}>← Back to GeoAlert</Link>
-      </div>
+      <p style={{ marginTop: 28, fontSize: '0.9rem' }}><Link href="/">Back to the home page</Link></p>
     </div>
   );
 }
