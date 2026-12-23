@@ -77,6 +77,9 @@ export interface Alert {
   expires: ISO8601Timestamp;
   onset?: ISO8601Timestamp;
   areas: string[];
+  /** 'world' = global natural event from NASA EONET (not an official warning); default 'alerts' */
+  origin?: 'alerts' | 'world';
+  category?: string;
   metadata: {
     isStale: boolean;
     ageMinutes: number;
@@ -107,7 +110,7 @@ export interface AlertFeatureCollection extends GeoJSON.FeatureCollection {
 export interface AlertFeature extends GeoJSON.Feature {
   properties: {
     alertId: string;
-    severity: Severity;
+    severity: Severity | 'world';
     event: string;
     headline: string;
     source: SourceClassification;

@@ -63,9 +63,10 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
   }, [onClose]);
 
   if (!alert) return null;
-  const fs = calculateFreshness(alert.effective);
+  const isWorld = alert.origin === 'world';
+  const fs = isWorld ? 'fresh' : calculateFreshness(alert.effective);
   const fd = FRESH[fs];
-  const sevVar = `var(--sev-${alert.severity})`;
+  const sevVar = isWorld ? 'var(--accent)' : `var(--sev-${alert.severity})`;
   const isOfficial = alert.source?.classification === 'official';
   const verification = alert.metadata?.verificationLevel;
 
@@ -73,7 +74,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
     `${SEV_LABEL[alert.severity]} — ${alert.event}`,
     alert.areas?.length ? `Areas: ${alert.areas.join(', ')}` : '',
     alert.instruction ? `What to do: ${alert.instruction}` : '',
-    `Expires: ${fmt(alert.expires)}`,
+    alert.expires ? `Expires: ${fmt(alert.expires)}` : '',
   ].filter(Boolean).join('\n');
 
   const handleShare = async () => {
@@ -98,19 +99,19 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
       <div className="ga-panel-backdrop" aria-hidden="true" onClick={onClose} />
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="adp-headline" onKeyDown={handleKey} className="ga-panel">
         {/* Header */}
-        <div style={{ padding: '16px 20px', borderBottom: `4px solid ${sevVar}`, background: `var(--sev-${alert.severity}-bg)`, flexShrink: 0 }}>
+        <div style={{ padding: '16px 20px', borderBottom: `4px solid ${sevVar}`, background: isWorld ? 'var(--accent-subtle)' : `var(--sev-${alert.severity}-bg)`, flexShrink: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              <span className={`ga-badge ga-badge-${alert.severity}`} style={{ border: `1px solid ${sevVar}` }}>
+              {!isWorld && <span className={`ga-badge ga-badge-${alert.severity}`} style={{ border: `1px solid ${sevVar}` }}>
                 <span className="sr-only">Severity: </span>{SEV_LABEL[alert.severity]}
-              </span>
+              </span>}
               <span title={fd.hint} style={{
                 display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 10px',
                 borderRadius: 'var(--radius-full)', fontSize: '0.72rem', fontWeight: 700,
                 color: fd.color, border: `1px solid ${fd.color}`, background: 'var(--surface-1)',
               }}>
-                <span aria-hidden="true">{fd.symbol}</span>
-                <span className="sr-only">Freshness: </span>{fd.label} · {timeAgo(alert.effective)}
+                {!isWorld && <span aria-hidden="true">{fd.symbol}</span>}
+                {isWorld ? <>🌐 World event · seen {timeAgo(alert.effective)}</> : <><span className="sr-only">Freshness: </span>{fd.label} · {timeAgo(alert.effective)}</>}
               </span>
             </div>
             <button ref={closeRef} onClick={onClose} aria-label="Close alert details" className="ga-icon-btn" style={{ flexShrink: 0, background: 'var(--surface-1)' }}>
@@ -129,7 +130,12 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
               Offline — this data may be outdated.
             </p>
           )}
-          {fs === 'stale' && (
+          {isWorld && (
+            <p role="note" style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: 14, padding: '8px 12px', background: 'var(--accent-subtle)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
+              This is an ongoing natural event tracked by NASA, not an emergency warning. For safety instructions follow your local authorities.
+            </p>
+          )}
+          {fs === 'stale' && !isWorld && (
             <p role="note" style={{ fontSize: '0.82rem', color: 'var(--stale-color)', marginBottom: 14, padding: '8px 12px', background: 'var(--stale-bg)', border: '1px solid var(--stale-color)', borderRadius: 'var(--radius-sm)' }}>
               This alert was issued over 2 hours ago. Check the official source for the latest status.
             </p>
@@ -153,7 +159,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
 
           {alert.areas?.length > 0 && (
             <section aria-labelledby="adp-areas" style={{ marginBottom: 20 }}>
-              <h3 id="adp-areas" className="ga-panel-section-title">Affected areas</h3>
+              <h3 id="adp-areas" className="ga-panel-section-title">{isWorld ? 'Category' : 'Affected areas'}</h3>
               <ul style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {alert.areas.map((area, i) => (
                   <li key={i} style={{ fontSize: '0.82rem', padding: '3px 10px', borderRadius: 'var(--radius-full)', background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>{area}</li>
@@ -165,10 +171,10 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
           <section aria-labelledby="adp-time" style={{ marginBottom: 20 }}>
             <h3 id="adp-time" className="ga-panel-section-title">Timing</h3>
             <dl style={{ fontSize: '0.88rem', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px' }}>
-              <dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Issued</dt>
+              <dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>{isWorld ? 'Last observed' : 'Issued'}</dt>
               <dd><time dateTime={alert.effective}>{fmt(alert.effective)}</time></dd>
-              <dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Expires</dt>
-              <dd><time dateTime={alert.expires}>{fmt(alert.expires)}</time></dd>
+              {alert.expires && <><dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Expires</dt>
+              <dd><time dateTime={alert.expires}>{fmt(alert.expires)}</time></dd></>}
             </dl>
           </section>
 
@@ -184,7 +190,7 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: Alert
                     color: isOfficial ? 'var(--sev-minor-text)' : 'var(--text-muted)',
                     border: `1px solid ${isOfficial ? 'var(--sev-minor)' : 'var(--border)'}`,
                   }}>
-                    {isOfficial ? '✓ Official source' : 'Community source — unverified'}
+                    {isWorld ? 'NASA — natural event monitoring' : isOfficial ? '✓ Official source' : 'Community source — unverified'}
                   </span>
                   {verification && verification !== 'verified' && (
                     <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>({verification})</span>

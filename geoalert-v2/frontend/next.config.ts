@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
               // img-src: allow OSM tiles from ALL valid origins MapLibre uses
               "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.openstreetmap.org",
               // connect-src: allow API + tile downloads
-              "connect-src 'self' http://localhost:8000 https://geoalert-1.onrender.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.openstreetmap.org",
+              "connect-src 'self' http://localhost:8000 https://geoalert-1.onrender.com https://eonet.gsfc.nasa.gov https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.openstreetmap.org",
               "worker-src 'self' blob:",
               "frame-ancestors 'none'",
             ].join("; "),

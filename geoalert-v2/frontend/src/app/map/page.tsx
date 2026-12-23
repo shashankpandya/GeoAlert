@@ -8,6 +8,7 @@ import { calculateFreshness } from '@/types';
 import { AlertDetailsPanel } from '@/components/AlertDetailsPanel';
 import { saveOfflinePackage, getSetting } from '@/lib/offline-db';
 import { fetchAlerts, describeFetchError, timeAgo } from '@/lib/api';
+import { fetchWorldEvents } from '@/lib/eonet';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
 
 const MapView = dynamic(() => import('@/components/MapView').then(m => m.MapView), {
@@ -35,7 +36,7 @@ function alertsToGeoJSON(alerts: Alert[]): AlertFeatureCollection {
       .map(a => ({
         type: 'Feature' as const,
         geometry: a.geometry,
-        properties: { alertId: a.id, severity: a.severity, event: a.event, headline: a.headline, source: a.source?.classification ?? 'community', isStale: a.metadata?.isStale ?? false },
+        properties: { alertId: a.id, severity: a.origin === 'world' ? 'world' : a.severity, event: a.event, headline: a.headline, source: a.source?.classification ?? 'community', isStale: a.metadata?.isStale ?? false },
       })),
   };
 }
@@ -65,7 +66,11 @@ const ListIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" strokeWid
 const MapIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2" {...svg}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>;
 
 export default function MapPage() {
-  const [allAlerts, setAllAlerts] = useState<Alert[]>([]);
+  const [usAlerts, setAllAlerts] = useState<Alert[]>([]);
+  const [worldEvents, setWorldEvents] = useState<Alert[]>([]);
+  const [worldState, setWorldState] = useState<'loading' | 'ok' | 'error'>('loading');
+  const [layer, setLayer] = useState<'alerts' | 'world' | 'both'>('alerts');
+  const layerChosen = useRef(false);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [severityFilter, setSeverityFilter] = useState<Severity | 'all'>('all');
   const [loading, setLoading] = useState(true);
@@ -116,6 +121,30 @@ export default function MapPage() {
     return () => clearInterval(iv);
   }, [load]);
 
+  const allAlerts = useMemo(() => layer === 'alerts' ? usAlerts : layer === 'world' ? worldEvents : [...usAlerts, ...worldEvents], [layer, usAlerts, worldEvents]);
+  useEffect(() => {
+    let alive = true;
+    const run = () => fetchWorldEvents()
+      .then(ev => { if (alive) { setWorldEvents(ev); setWorldState('ok'); } })
+      .catch(() => { if (alive) setWorldState(prev => (prev === 'ok' ? 'ok' : 'error')); });
+    run();
+    const iv = setInterval(run, 10 * 60 * 1000);
+    return () => { alive = false; clearInterval(iv); };
+  }, []);
+
+  // Deep links from the home page: /map?q=wildfire&layer=world
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const q = sp.get('q'); const l = sp.get('layer');
+    if (q) setSearchQuery(q); // eslint-disable-line react-hooks/set-state-in-effect -- one-time read of the URL
+    if (l === 'world' || l === 'alerts' || l === 'both') { setLayer(l); layerChosen.current = true; }
+  }, []);
+
+  // If there are no official alerts right now, start on the world view so the page is never empty
+  useEffect(() => {
+    if (!loading && !layerChosen.current && usAlerts.length === 0 && worldEvents.length > 0) setLayer('world'); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [loading, usAlerts.length, worldEvents.length]);
+
   const alertsById = useMemo(() => new Map(allAlerts.map(a => [String(a.id), a])), [allAlerts]);
   const geoAlerts = useMemo(() => (allAlerts.length ? alertsToGeoJSON(allAlerts) : EMPTY), [allAlerts]);
   const selectedAlert = selectedId ? alertsById.get(selectedId) ?? null : null;
@@ -123,11 +152,13 @@ export default function MapPage() {
   const q = searchQuery.trim().toLowerCase();
   const filteredAlerts = useMemo(() => allAlerts
     .filter(a => severityFilter === 'all' || a.severity === severityFilter)
-    .filter(a => !q || a.event.toLowerCase().includes(q) || a.headline?.toLowerCase().includes(q) || a.areas?.some(ar => ar.toLowerCase().includes(q)))
-    .sort((a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity)),
+    .filter(a => !q || a.event.toLowerCase().includes(q) || a.category?.toLowerCase().includes(q) || a.headline?.toLowerCase().includes(q) || a.areas?.some(ar => ar.toLowerCase().includes(q)))
+    .sort((a, b) => (a.origin === 'world' && b.origin === 'world')
+      ? +new Date(b.effective) - +new Date(a.effective)
+      : SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity)),
   [allAlerts, severityFilter, q]);
 
-  const countBySeverity = useMemo(() => allAlerts.reduce<Record<string, number>>((acc, a) => {
+  const countBySeverity = useMemo(() => allAlerts.filter(a => a.origin !== 'world').reduce<Record<string, number>>((acc, a) => {
     acc[a.severity] = (acc[a.severity] || 0) + 1; return acc;
   }, {}), [allAlerts]);
   const extremeCount = countBySeverity.extreme ?? 0;
@@ -138,7 +169,7 @@ export default function MapPage() {
   const handleDownload = useCallback(async () => {
     setDownloadingOffline(true);
     try {
-      const mini: MinimalAlert[] = allAlerts.map(a => ({
+      const mini: MinimalAlert[] = usAlerts.map(a => ({
         id: String(a.id), severity: a.severity, event: a.event, headline: a.headline,
         instruction: a.instruction || '', source: a.source?.classification ?? 'community',
         areas: a.areas || [], effective: a.effective as string, expires: a.expires as string,
@@ -152,17 +183,17 @@ export default function MapPage() {
       console.error('[GeoAlert] Offline save failed:', e);
       setAnnounce('Could not save alerts for offline use.');
     } finally { setDownloadingOffline(false); }
-  }, [allAlerts]);
+  }, [usAlerts]);
 
   const statusChip = extremeCount > 0 ? (
     <span className="ga-badge ga-badge-extreme" style={{ border:'1px solid var(--sev-extreme)', padding:'3px 10px' }}>
       <span aria-hidden="true" style={{ width:6, height:6, borderRadius:'50%', background:'var(--sev-extreme)', animation:'pulse-dot 1.5s ease infinite' }} />
-      {extremeCount} extreme · {allAlerts.length} total
+      {extremeCount} extreme · {allAlerts.length} shown
     </span>
   ) : (
     <span className="ga-badge ga-badge-minor" style={{ border:'1px solid var(--sev-minor)', padding:'3px 10px' }}>
       <span aria-hidden="true" style={{ width:6, height:6, borderRadius:'50%', background:'var(--sev-minor)' }} />
-      {loading ? 'Loading…' : allAlerts.length === 0 ? 'No active alerts' : `${allAlerts.length} active alert${allAlerts.length !== 1 ? 's' : ''}`}
+      {loading ? 'Loading…' : allAlerts.length === 0 ? 'Nothing to show' : `${allAlerts.length} ${layer === 'world' ? 'event' : layer === 'both' ? 'item' : 'alert'}${allAlerts.length !== 1 ? 's' : ''}`}
     </span>
   );
 
@@ -182,7 +213,7 @@ export default function MapPage() {
           <div style={{ padding:'16px 16px 0', flexShrink:0 }}>
             <div style={{ display:'flex', alignItems:'flex-start', justifyContent:'space-between', gap:8, marginBottom:12 }}>
               <div>
-                <h1 style={{ fontSize:'1.1rem', fontWeight:800, marginBottom:6 }}>Live alerts</h1>
+                <h1 style={{ fontSize:'1.2rem', fontWeight:800, marginBottom:6 }}>Explore the map</h1>
                 {statusChip}
                 {lastFetch && (
                   <div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginTop:6, display:'flex', alignItems:'center', gap:4 }}>
@@ -194,12 +225,23 @@ export default function MapPage() {
                 <button onClick={() => load(true)} disabled={refreshing} className="ga-icon-btn" aria-label="Refresh alerts" title="Refresh now">
                   <RefreshIcon spin={refreshing} />
                 </button>
-                <button onClick={handleDownload} disabled={downloadingOffline || allAlerts.length === 0 || !!cachedFrom} className="ga-icon-btn"
+                <button onClick={handleDownload} disabled={downloadingOffline || usAlerts.length === 0 || !!cachedFrom} className="ga-icon-btn"
                   aria-label={offlineDownloaded ? 'Saved for offline use' : 'Save alerts for offline use'} title="Save alerts for offline use">
                   {downloadingOffline ? <span className="ga-spinner" style={{ width:14, height:14 }} /> : offlineDownloaded ? <CheckIcon /> : <DownloadIcon />}
                 </button>
               </div>
             </div>
+
+            <div className="ga-seg" role="group" aria-label="What to show" style={{ marginBottom:10 }}>
+              {([['alerts', `US alerts (${usAlerts.length})`], ['world', `World events${worldState === 'ok' ? ` (${worldEvents.length})` : ''}`], ['both', 'Both']] as const).map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={layer === k} onClick={() => { layerChosen.current = true; setLayer(k); }}>{label}</button>
+              ))}
+            </div>
+            {layer !== 'alerts' && (
+              <p style={{ fontSize:'0.74rem', color:'var(--text-muted)', marginBottom:10, lineHeight:1.5 }}>
+                {worldState === 'error' ? 'World events could not be loaded right now.' : 'World events come from NASA EONET: ongoing natural events, not emergency warnings.'}
+              </p>
+            )}
 
             <div style={{ position:'relative', marginBottom:10 }}>
               <label htmlFor="alert-search" className="sr-only">Search alerts or areas</label>
@@ -223,7 +265,7 @@ export default function MapPage() {
             </div>
 
             <div role="group" aria-label="Filter by severity" style={{ display:'flex', gap:6, marginBottom:12, flexWrap:'wrap' }}>
-              {(['all', ...SEV_ORDER] as const).map(sev => (
+              {layer !== 'world' && (['all', ...SEV_ORDER] as const).map(sev => (
                 <button key={sev} onClick={() => setSeverityFilter(sev)}
                   className={`ga-filter-pill${severityFilter === sev ? ' active' : ''}`} aria-pressed={severityFilter === sev}>
                   {sev !== 'all' && <span aria-hidden="true" style={{ width:7, height:7, borderRadius:'50%', background:SEV_DOT[sev], flexShrink:0 }} />}
@@ -240,7 +282,7 @@ export default function MapPage() {
               Downloaded {timeAgo(cachedFrom)}. They may be out of date — the map is unavailable offline.
             </div>
           )}
-          {fetchError && (
+          {fetchError && layer !== 'world' && (
             <div role="alert" style={{ margin:'0 12px 10px', padding:'10px 12px', background:'var(--sev-extreme-bg)', color:'var(--sev-extreme-text)', borderRadius:'var(--radius-sm)', fontSize:'0.8rem', border:'1px solid var(--sev-extreme)', lineHeight:1.5 }}>
               <strong style={{ display:'block', marginBottom:2 }}>Live data unavailable</strong>
               {fetchError}
@@ -276,31 +318,33 @@ export default function MapPage() {
             ) : (
               <>
                 <h2 className="ga-eyebrow" style={{ padding:'6px 2px 8px' }}>
-                  {filteredAlerts.length} alert{filteredAlerts.length !== 1 ? 's' : ''}{q ? ` matching “${searchQuery}”` : severityFilter !== 'all' ? ` · ${SEV_LABEL[severityFilter]}` : ' · most severe first'}
+                  {filteredAlerts.length} {layer === 'world' ? 'event' : 'alert'}{filteredAlerts.length !== 1 ? 's' : ''}{q ? ` matching “${searchQuery}”` : severityFilter !== 'all' ? ` · ${SEV_LABEL[severityFilter]}` : layer === 'world' ? ' · most recent first' : ' · most severe first'}
                 </h2>
                 <ul style={{ display:'flex', flexDirection:'column', gap:6, listStyle:'none' }}>
                   {filteredAlerts.map((alert, idx) => {
                     const id = String(alert.id);
                     const isSelected = id === selectedId;
                     const fresh = calculateFreshness(alert.effective as string);
-                    const freshColor = fresh === 'fresh' ? 'var(--fresh-color)' : fresh === 'aging' ? 'var(--aging-color)' : 'var(--stale-color)';
+                    const freshColor = alert.origin === 'world' ? 'var(--text-muted)' : fresh === 'fresh' ? 'var(--fresh-color)' : fresh === 'aging' ? 'var(--aging-color)' : 'var(--stale-color)';
                     return (
                       <li key={id} className="ga-alert-item-wrap">
                         <button
                           onClick={() => handleSelect(id)}
-                          className={`ga-alert-item sev-border-${alert.severity}${isSelected ? ' selected' : ''} animate-fade-in`}
+                          className={`ga-alert-item${alert.origin === 'world' ? '' : ` sev-border-${alert.severity}`}${isSelected ? ' selected' : ''} animate-fade-in`}
                           aria-pressed={isSelected}
                           aria-haspopup="dialog"
-                          style={{ animationDelay:`${Math.min(idx, 10) * 25}ms` }}
+                          style={{ animationDelay:`${Math.min(idx, 10) * 25}ms`, ...(alert.origin === 'world' ? { borderLeft:'3px solid var(--accent)' } : {}) }}
                         >
                           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:6 }}>
-                            <span className={`ga-badge ga-badge-${alert.severity}`}>{alert.severity}</span>
+                            {alert.origin === 'world'
+                              ? <span className="ga-badge" style={{ background:'var(--accent-subtle)', color:'var(--accent-text)' }}>{alert.areas?.[0] ?? 'Event'}</span>
+                              : <span className={`ga-badge ga-badge-${alert.severity}`}>{alert.severity}</span>}
                             <span style={{ fontSize:'0.72rem', fontWeight:600, color:freshColor, whiteSpace:'nowrap' }}>
-                              {timeAgo(alert.effective as string)}{fresh === 'stale' ? ' · stale' : ''}
+                              {alert.origin === 'world' ? `seen ${timeAgo(alert.effective as string)}` : <>{timeAgo(alert.effective as string)}{fresh === 'stale' ? ' · stale' : ''}</>}
                             </span>
                           </div>
                           <div style={{ fontWeight:700, fontSize:'0.95rem', color:'var(--text-primary)', lineHeight:1.3, marginBottom:5 }}>{alert.event}</div>
-                          {alert.areas?.length > 0 && (
+                          {alert.origin !== 'world' && alert.areas?.length > 0 && (
                             <div style={{ display:'flex', alignItems:'center', gap:5, fontSize:'0.8rem', color:'var(--text-muted)' }}>
                               <PinIcon />
                               <span>{alert.areas.slice(0,2).join(', ')}{alert.areas.length > 2 ? ` +${alert.areas.length - 2}` : ''}</span>
@@ -308,7 +352,7 @@ export default function MapPage() {
                           )}
                           {alert.source && (
                             <div style={{ fontSize:'0.72rem', color: alert.source.classification === 'official' ? 'var(--sev-minor-text)' : 'var(--text-muted)', marginTop:5, fontWeight:600 }}>
-                              {alert.source.classification === 'official' ? '✓ Official' : '○ Community'} · <span style={{ fontWeight:400 }}>{alert.source.displayName}</span>
+                              {alert.origin === 'world' ? '🌐 World event' : alert.source.classification === 'official' ? '✓ Official' : '○ Community'} · <span style={{ fontWeight:400 }}>{alert.source.displayName}</span>
                             </div>
                           )}
                         </button>
@@ -323,7 +367,7 @@ export default function MapPage() {
 
         {/* ── Map ── */}
         <div className="ga-map-canvas">
-          <MapView alerts={geoAlerts} selectedAlertId={selectedId}
+          <MapView alerts={geoAlerts} view={layer === 'alerts' ? 'us' : 'world'} selectedAlertId={selectedId}
             onAlertSelect={(id) => { handleSelect(id); }} offlineMode={!!cachedFrom} />
           <div className="ga-nav-hide-sm" style={{
             position:'absolute', bottom:22, left:12, pointerEvents:'none',

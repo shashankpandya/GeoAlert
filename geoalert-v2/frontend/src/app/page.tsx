@@ -1,239 +1,169 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { LiveAlertPreview } from '@/components/LiveAlertPreview';
+import { HeroGlobe } from '@/components/HeroGlobe';
+import { Reveal } from '@/components/Reveal';
 
 export const metadata: Metadata = {
-  title: 'GeoAlert — Real-time Emergency Alerts',
-  description: 'Safety-first crisis response platform with official source verification, offline resilience, and WCAG 2.2 AA accessibility.',
+  title: 'GeoAlert — Explore what’s happening on Earth',
+  description: 'Live emergency alerts and natural events from official sources, explained simply — with clear steps to stay safe, even offline.',
 };
 
-// Proper SVG icons for feature cards — no emoji, no abbreviations
-const FEATURE_ICONS = {
-  verified: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      <polyline points="9 12 11 14 15 10"/>
-    </svg>
-  ),
-  realtime: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10"/>
-      <polyline points="12 6 12 12 16 14"/>
-    </svg>
-  ),
-  offline: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.63A2 2 0 012 1h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.91a16 16 0 006.18 6.18l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>
-    </svg>
-  ),
-  accessible: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10"/>
-      <line x1="12" y1="8" x2="12" y2="12"/>
-      <line x1="12" y1="16" x2="12.01" y2="16"/>
-    </svg>
-  ),
-  privacy: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-      <path d="M7 11V7a5 5 0 0110 0v4"/>
-    </svg>
-  ),
-  crisis: (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-    </svg>
-  ),
-} as const;
+const TOPICS = [
+  { emoji: '🔥', title: 'Wildfires',  blurb: 'Active fires and smoke around the world.',  q: 'wildfire', tone: '#ea580c' },
+  { emoji: '🌀', title: 'Storms',     blurb: 'Hurricanes, cyclones and severe weather.',   q: 'storm',    tone: '#0e7490' },
+  { emoji: '🌋', title: 'Volcanoes',  blurb: 'Eruptions and volcanic activity.',           q: 'volcano',  tone: '#e11d48' },
+  { emoji: '🌊', title: 'Floods',     blurb: 'Rising water and flash-flood events.',       q: 'flood',    tone: '#2563eb' },
+  { emoji: '🧊', title: 'Sea ice',    blurb: 'Icebergs and changing polar ice.',           q: 'iceberg',  tone: '#0891b2' },
+  { emoji: '☀️', title: 'Drought',    blurb: 'Long dry spells affecting regions.',        q: 'drought',  tone: '#d97706' },
+];
+
+const STEPS = [
+  { n: '1', title: 'Look around', desc: 'Spin the globe or search a place. Every event is plotted where it is happening.' },
+  { n: '2', title: 'Understand it', desc: 'Plain-language summaries, how recent it is, and whether the source is official.' },
+  { n: '3', title: 'Be ready', desc: 'Get clear “what to do” steps, save alerts for offline, or switch to the light Crisis Mode.' },
+];
 
 const FEATURES = [
-  { iconKey: 'verified'   as const, title: 'Verified Sources',   desc: 'NWS, FEMA, and .gov feeds are tagged Official. Community sources are always clearly marked.' },
-  { iconKey: 'realtime'   as const, title: 'Real-Time Updates',  desc: 'Alerts refresh every 2 minutes. Severity, freshness, and expiry are always current.' },
-  { iconKey: 'offline'    as const, title: 'Works Offline',      desc: 'Service Worker + IndexedDB. Download a region and stay informed without internet.' },
-  { iconKey: 'accessible' as const, title: 'Fully Accessible',   desc: 'Built to WCAG 2.2 AA: keyboard and screen-reader friendly, adjustable text size, high contrast and reduced motion.' },
-  { iconKey: 'privacy'    as const, title: 'Privacy First',      desc: 'Location stays on your device. Coordinates rounded to ±1km, never logged.' },
-  { iconKey: 'crisis'     as const, title: 'Crisis Mode',        desc: 'A lightweight, text-only view that loads fast on poor connections when every second counts.' },
+  { icon: '🛡️', title: 'Official sources first', desc: 'Government and NASA feeds are clearly marked. Community reports are labelled, never mixed in silently.' },
+  { icon: '⏱️', title: 'Always fresh', desc: 'Updates every couple of minutes, with a clear note when something may be out of date.' },
+  { icon: '📴', title: 'Works offline', desc: 'Save alerts to your device and read them with no signal when it matters most.' },
+  { icon: '♿', title: 'Comfortable for everyone', desc: 'Bigger text, high contrast, reduced motion, full keyboard and screen-reader support.' },
+  { icon: '🔒', title: 'Private by design', desc: 'Your location stays on your device. No ads, no tracking.' },
+  { icon: '⚡', title: 'Crisis Mode', desc: 'A lightweight text-only view that loads quickly on weak connections.' },
 ];
 
 export default function Home() {
   return (
-    <div style={{ background: 'var(--bg)', minHeight: 'calc(100vh - 56px)' }}>
-
-      {/* ── HERO ─────────────────────────────────────── */}
-      <section className="ga-container ga-hero" aria-labelledby="hero-h" style={{
-        paddingTop: 'clamp(40px, 7vw, 88px)', paddingBottom: 'clamp(40px, 6vw, 72px)',
-      }}>
-
-        {/* Left: hero text */}
-        <div>
-          {/* Eyebrow pill */}
-          <div style={{
-            display: 'inline-flex', alignItems: 'center', gap: 8,
-            padding: '5px 14px', borderRadius: 'var(--radius-full)',
-            background: 'var(--accent-subtle)',
-            border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)',
-            fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em',
-            textTransform: 'uppercase', color: 'var(--accent-text)',
-            marginBottom: 24,
-          }}>
-            <span style={{
-              width: 6, height: 6, borderRadius: '50%',
-              background: '#dc2626',
-              animation: 'pulse-dot 2s ease infinite',
-              display: 'inline-block', flexShrink: 0,
-            }} />
-            Emergency Alert Platform
-          </div>
-
-          <h1 id="hero-h" style={{
-            fontSize: 'clamp(2.4rem, 5.5vw, 4rem)',
-            fontWeight: 900, lineHeight: 1.05,
-            letterSpacing: '-0.035em',
-            color: 'var(--text-primary)',
-            marginBottom: 20,
-          }}>
-            Know the danger.
-            <br />
-            <span style={{
-              background: 'linear-gradient(120deg, var(--accent), #7c3aed 60%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              backgroundClip: 'text',
-            }}>
-              Act immediately.
-            </span>
+    <div>
+      {/* HERO */}
+      <section className="ga-container ga-hero2" aria-labelledby="hero-h">
+        <div className="ga-hero2-copy">
+          <div className="ga-pill"><span className="ga-live-dot" aria-hidden="true" />Live · Official sources · Works offline</div>
+          <h1 id="hero-h" className="ga-hero-title">
+            Explore what’s happening on Earth.
+            <span className="ga-grad"> Stay ready for what matters.</span>
           </h1>
-
-          <p style={{
-            fontSize: '1.1rem', color: 'var(--text-secondary)',
-            lineHeight: 1.75, maxWidth: 480, marginBottom: 36,
-          }}>
-            Live emergency alerts from official sources — clearly marked, easy to read,
-            and still available when your connection isn’t.
+          <p className="ga-lead">
+            Live alerts and natural events from official sources — wildfires, storms, floods, volcanoes and more —
+            explained simply, with clear steps to stay safe.
           </p>
 
-          {/* CTA buttons */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 44 }}>
-            <Link href="/map" className="ga-btn ga-btn-primary ga-btn-lg" style={{ gap: 8 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
-              Live Map
-            </Link>
-            <Link href="/crisis" className="ga-btn ga-btn-danger ga-btn-lg" style={{ gap: 8 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-              Crisis Mode <span style={{ fontWeight: 500, opacity: .9 }}>(text only)</span>
-            </Link>
+          <form action="/map" method="get" role="search" className="ga-search-hero">
+            <label htmlFor="hero-q" className="sr-only">Search a place or event</label>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="hero-q" name="q" type="search" autoComplete="off" placeholder="Try “Texas”, “wildfire” or “Japan”…" />
+            <button type="submit" className="ga-btn ga-btn-primary">Explore</button>
+          </form>
+
+          <div className="ga-chips" aria-label="Popular topics">
+            {TOPICS.slice(0, 4).map(t => (
+              <Link key={t.q} href={`/map?layer=world&q=${t.q}`} className="ga-chip"><span aria-hidden="true">{t.emoji}</span>{t.title}</Link>
+            ))}
           </div>
 
-          {/* Metric row */}
-          <div style={{
-            display: 'flex', gap: 28, flexWrap: 'wrap',
-            paddingTop: 24, borderTop: '1px solid var(--border)',
-          }}>
-            {[
-              { n: 'Text-only', l: 'Crisis view' },
-              { n: '2 min',  l: 'Refresh rate' },
-              { n: 'WCAG 2.2',l: 'AA target' },
-              { n: 'Offline',l: 'Capable' },
-            ].map(m => (
-              <div key={m.l}>
-                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--accent)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>{m.n}</div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{m.l}</div>
-              </div>
+          <p className="ga-hero-note">
+            Need information fast? <Link href="/crisis" style={{ fontWeight: 700 }}>Open Crisis Mode →</Link>
+          </p>
+        </div>
+
+        <div className="ga-hero2-visual"><HeroGlobe /></div>
+      </section>
+
+      {/* TOPICS */}
+      <section className="ga-section" aria-labelledby="topics-h">
+        <div className="ga-container">
+          <Reveal>
+            <p className="ga-kicker">Explore</p>
+            <h2 id="topics-h" className="ga-h2">Start with what you’re curious about</h2>
+            <p className="ga-sub">Pick a topic to see where it’s happening right now.</p>
+          </Reveal>
+          <div className="ga-topic-grid">
+            {TOPICS.map((t, i) => (
+              <Reveal key={t.q} delay={i * 50}>
+                <Link href={`/map?layer=world&q=${t.q}`} className="ga-topic" style={{ ['--tone' as string]: t.tone }}>
+                  <span className="ga-topic-emoji" aria-hidden="true">{t.emoji}</span>
+                  <span className="ga-topic-title">{t.title}</span>
+                  <span className="ga-topic-blurb">{t.blurb}</span>
+                  <span className="ga-topic-go">See on map <span aria-hidden="true">→</span></span>
+                </Link>
+              </Reveal>
             ))}
           </div>
         </div>
-
-        <LiveAlertPreview />
       </section>
 
-      {/* ── FEATURES ───────────────────────────────────── */}
-      <section style={{
-        borderTop: '1px solid var(--border)',
-        background: 'var(--surface-1)',
-        padding: 'clamp(40px, 6vw, 64px) 24px',
-      }}>
-        <div style={{ maxWidth: 1200, margin: '0 auto' }}>
-          <div style={{ textAlign: 'center', marginBottom: 40 }}>
-            <h2 style={{
-              fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800,
-              letterSpacing: '-0.02em', color: 'var(--text-primary)', marginBottom: 10,
-            }}>
-              Built for the worst moments
-            </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '1rem', maxWidth: 480, margin: '0 auto' }}>
-              Six capabilities that matter when disaster strikes.
+      {/* RIGHT NOW */}
+      <section className="ga-section ga-section-alt" aria-labelledby="now-h">
+        <div className="ga-container ga-split">
+          <Reveal>
+            <p className="ga-kicker">Right now</p>
+            <h2 id="now-h" className="ga-h2">Official warnings, as they’re issued</h2>
+            <p className="ga-sub" style={{ marginBottom: 20 }}>
+              The most severe active alerts, each with its source and what to do. Tap any of them to open it on the map.
             </p>
-          </div>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-            gap: 16,
-          }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Link href="/map" className="ga-btn ga-btn-primary ga-btn-lg">Open the live map</Link>
+              <Link href="/crisis" className="ga-btn ga-btn-ghost ga-btn-lg">Crisis Mode</Link>
+            </div>
+          </Reveal>
+          <Reveal delay={100}><LiveAlertPreview /></Reveal>
+        </div>
+      </section>
+
+      {/* HOW */}
+      <section className="ga-section" aria-labelledby="how-h">
+        <div className="ga-container">
+          <Reveal>
+            <p className="ga-kicker">How it works</p>
+            <h2 id="how-h" className="ga-h2">Three calm steps</h2>
+          </Reveal>
+          <ol className="ga-steps">
+            {STEPS.map((s, i) => (
+              <Reveal as="li" key={s.n} delay={i * 80} className="ga-step">
+                <span className="ga-step-n" aria-hidden="true">{s.n}</span>
+                <h3>{s.title}</h3>
+                <p>{s.desc}</p>
+              </Reveal>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* FEATURES */}
+      <section className="ga-section ga-section-alt" aria-labelledby="feat-h">
+        <div className="ga-container">
+          <Reveal>
+            <p className="ga-kicker">Why GeoAlert</p>
+            <h2 id="feat-h" className="ga-h2">Built to be trusted, and easy to use</h2>
+          </Reveal>
+          <div className="ga-feature-grid">
             {FEATURES.map((f, i) => (
-              <div key={i} className="ga-feature-card">
-                <div style={{
-                  width: 44, height: 44, borderRadius: 'var(--radius-md)',
-                  background: 'var(--accent-subtle)',
-                  border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: 'var(--accent)',
-                  marginBottom: 14, flexShrink: 0,
-                }}>
-                  {FEATURE_ICONS[f.iconKey]}
+              <Reveal key={f.title} delay={i * 50}>
+                <div className="ga-feature-card2">
+                  <span className="ga-feature-icon" aria-hidden="true">{f.icon}</span>
+                  <h3>{f.title}</h3>
+                  <p>{f.desc}</p>
                 </div>
-                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', marginBottom: 6 }}>
-                  {f.title}
-                </div>
-                <div style={{ fontSize: '0.83rem', color: 'var(--text-muted)', lineHeight: 1.65 }}>
-                  {f.desc}
-                </div>
-              </div>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── CTA BAND ─────────────────────────────────── */}
-      <section style={{
-        background: 'linear-gradient(135deg, var(--accent) 0%, #7c3aed 100%)',
-        padding: 'clamp(40px, 6vw, 56px) 24px',
-      }}>
-        <div style={{
-          maxWidth: 700, margin: '0 auto', textAlign: 'center',
-        }}>
-          <h2 style={{
-            fontSize: 'clamp(1.4rem, 3vw, 2rem)', fontWeight: 800,
-            color: '#fff', letterSpacing: '-0.02em', marginBottom: 12,
-          }}>
-            Ready when you need it most
-          </h2>
-          <p style={{ color: 'rgba(255,255,255,.8)', fontSize: '1rem', marginBottom: 28 }}>
-            Start with the interactive map, or go straight to Crisis Mode for a lightweight emergency view.
-          </p>
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link href="/map" style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8,
-              padding: '0 24px', height: 48, borderRadius: 'var(--radius-sm)',
-              background: '#fff', color: '#1d4ed8',
-              fontWeight: 700, fontSize: '0.95rem', textDecoration: 'none',
-              minHeight: 'unset', transition: 'opacity 150ms',
-            }}>
-              Open Live Map
-            </Link>
-            <Link href="/crisis" style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8,
-              padding: '0 24px', height: 48, borderRadius: 'var(--radius-sm)',
-              background: 'rgba(255,255,255,.15)', color: '#fff',
-              border: '1px solid rgba(255,255,255,.3)',
-              fontWeight: 700, fontSize: '0.95rem', textDecoration: 'none',
-              minHeight: 'unset',
-            }}>
-              Crisis Mode
-            </Link>
+      {/* CTA */}
+      <section className="ga-container" style={{ paddingTop: 'clamp(40px,6vw,72px)', paddingBottom: 'clamp(40px,6vw,72px)' }}>
+        <Reveal>
+          <div className="ga-cta">
+            <h2>Take a look around.</h2>
+            <p>Spin the globe, pick a topic, or search where you live. It only takes a moment.</p>
+            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Link href="/map" className="ga-btn ga-btn-lg ga-cta-btn">Explore the map</Link>
+              <Link href="/crisis" className="ga-btn ga-btn-lg ga-cta-btn-ghost">Crisis Mode</Link>
+            </div>
           </div>
-        </div>
+        </Reveal>
       </section>
-
     </div>
   );
 }

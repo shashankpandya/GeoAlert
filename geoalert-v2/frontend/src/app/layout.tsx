@@ -1,12 +1,13 @@
 import React from 'react';
 import Link from 'next/link';
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Geist, Geist_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { AppNav } from '@/components/AppNav';
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
+const display = Plus_Jakarta_Sans({ variable: '--font-display', subsets: ['latin'], weight: ['600', '700', '800'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 export const metadata: Metadata = {
@@ -18,8 +19,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f8f9fc' },
-    { media: '(prefers-color-scheme: dark)',  color: '#090d16' },
+    { media: '(prefers-color-scheme: light)', color: '#f6f5f1' },
+    { media: '(prefers-color-scheme: dark)',  color: '#071318' },
   ],
 };
 
@@ -27,6 +28,7 @@ export const viewport: Viewport = {
 const bootScript = `
   (function() {
     var h = document.documentElement;
+    h.classList.add('js');
     try {
       var stored = localStorage.getItem('ga-theme');
       var dark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -67,7 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${geistSans.variable} ${geistMono.variable} ${display.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />

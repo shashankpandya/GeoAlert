@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback, KeyboardEvent } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import type { Map as MLMap, MapMouseEvent, GeoJSONSource } from 'maplibre-gl';
+import type { Map as MLMap, MapMouseEvent, GeoJSONSource, ExpressionSpecification } from 'maplibre-gl';
 import { AlertFeatureCollection, GeographicCoordinates, Severity } from '@/types';
 
 interface MapViewProps {
@@ -11,6 +11,8 @@ interface MapViewProps {
   selectedAlertId?: string;
   onAlertSelect: (alertId: string) => void;
   offlineMode?: boolean;
+  /** Where to look: continental US (alerts) or the whole world (global events) */
+  view?: 'us' | 'world';
 }
 
 const SEV_COLORS: Record<Severity, string> = {
@@ -31,7 +33,7 @@ function geometryBounds(geom: unknown): [number, number, number, number] | null 
   return isFinite(minX) ? [minX, minY, maxX, maxY] : null;
 }
 
-export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, offlineMode = false }: MapViewProps) {
+export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, offlineMode = false, view = 'us' }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -59,8 +61,8 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
       const map = new ml.Map({
         container: containerRef.current!,
         style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: 'OpenStreetMap' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] },
-        center: userLocation ? [userLocation.longitude, userLocation.latitude] : [-98.58, 39.83],
-        zoom: 4, keyboard: true,
+        center: userLocation ? [userLocation.longitude, userLocation.latitude] : view === 'world' ? [10, 22] : [-98.58, 39.83],
+        zoom: view === 'world' ? 1.6 : 4, keyboard: true,
         attributionControl: { compact: true },
       });
       m = map;
@@ -75,6 +77,19 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
           paint: { 'fill-color': ['match',['get','severity'],'extreme',SEV_COLORS.extreme,'severe',SEV_COLORS.severe,'moderate',SEV_COLORS.moderate,'minor',SEV_COLORS.minor,'#9ca3af'], 'fill-opacity': 0.35 } });
         map.addLayer({ id: 'alert-lines', type: 'line', source: 'alerts',
           paint: { 'line-color': ['match',['get','severity'],'extreme',SEV_COLORS.extreme,'severe',SEV_COLORS.severe,'moderate',SEV_COLORS.moderate,'minor',SEV_COLORS.minor,'#9ca3af'], 'line-width': 2 } });
+        const sevColor = ['match',['get','severity'],'extreme',SEV_COLORS.extreme,'severe',SEV_COLORS.severe,'moderate',SEV_COLORS.moderate,'minor',SEV_COLORS.minor,'world','#0e7490','#9ca3af'] as ExpressionSpecification;
+        map.addLayer({ id: 'alert-halo', type: 'circle', source: 'alerts', filter: ['==', ['geometry-type'], 'Point'],
+          paint: { 'circle-color': sevColor, 'circle-opacity': 0.22, 'circle-radius': 14 } });
+        map.addLayer({ id: 'alert-points', type: 'circle', source: 'alerts', filter: ['==', ['geometry-type'], 'Point'],
+          paint: { 'circle-color': sevColor, 'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
+        for (const id of ['alert-points', 'alert-halo']) {
+          map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
+          map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
+          map.on('click', id, (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
+            const pid = e.features?.[0]?.properties?.alertId;
+            if (pid) onSelectRef.current(pid);
+          });
+        }
         map.on('mouseenter', 'alert-fills', () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', 'alert-fills', () => { map.getCanvas().style.cursor = ''; });
         map.on('click', 'alert-fills', (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
@@ -92,6 +107,15 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
       if (src) src.setData(alerts);
     }
   }, [alerts, loaded]);
+
+  // Fly to the US or the world when the active layer changes
+  const firstView = useRef(true);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !loaded) return;
+    if (firstView.current) { firstView.current = false; if (view === 'us') return; }
+    m.flyTo(view === 'world' ? { center: [10, 22], zoom: 1.6, duration: 1200 } : { center: [-98.58, 39.83], zoom: 4, duration: 1200 });
+  }, [view, loaded]);
 
   // The map is hidden on mobile while the list tab is active — resize when it becomes visible again.
   useEffect(() => {
