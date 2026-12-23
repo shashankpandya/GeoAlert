@@ -10,7 +10,7 @@ interface Provider { source_id: string; name: string; classification: string; up
 interface Dashboard { timestamp: string; providers: Provider[]; alertCountsBySeverity: Record<string, number>; systemStatus: string }
 interface Check { id: string; name: string; detail: string; level: Level; ms?: number }
 
-const LEVEL_LABEL: Record<Level, string> = { ok: 'Working', warn: 'Degraded', down: 'Not reachable', unknown: 'Checking…' };
+const LEVEL_LABEL: Record<Level, string> = { ok: 'Working', warn: 'Degraded', down: 'Down', unknown: 'Checking' };
 const LEVEL_COLOR: Record<Level, string> = { ok: 'var(--sev-minor)', warn: 'var(--sev-moderate)', down: 'var(--sev-extreme)', unknown: 'var(--border-strong)' };
 const SEV = ['extreme', 'severe', 'moderate', 'minor'] as const;
 
@@ -34,11 +34,12 @@ export default function StatusPage() {
 
   const run = useCallback(async () => {
     setBusy(true);
-    const [health, alerts, dashboard, eonet] = await Promise.all([
+    const [health, alerts, dashboard, eonet, usgs] = await Promise.all([
       ping(`${API_BASE}/health`),
       ping(`${API_BASE}/api/alerts?limit=1`),
       ping(`${API_BASE}/api/admin/dashboard`, 9000),
       ping('https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=1&format=json', 9000),
+      ping('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_day.geojson', 9000),
     ]);
     let d: Dashboard | null = null;
     if (dashboard.ok && dashboard.res) { try { d = await dashboard.res.json(); } catch { d = null; } }
@@ -51,12 +52,16 @@ export default function StatusPage() {
         detail: alerts.ok ? 'Alerts load correctly.' : 'Alerts cannot be loaded right now. Saved alerts on your device still work offline.' },
       { id: 'eonet', name: 'World events (NASA EONET)', ms: eonet.ms, level: eonet.ok ? 'ok' : 'warn',
         detail: eonet.ok ? 'Global natural events are available.' : 'NASA’s event feed did not respond. The world layer on the map may be empty.' },
+      { id: 'usgs', name: 'Earthquakes (USGS)', ms: usgs.ms, level: usgs.ok ? 'ok' : 'warn',
+        detail: usgs.ok ? 'Earthquake data is available.' : 'The USGS feed did not respond. Earthquakes will be missing from the map.' },
     ];
     if (d) {
-      const bad = d.providers.filter(p => p.status !== 'active' || p.error_rate > 10);
+      const STALE_MIN = 30;
+      const stale = (p: Provider) => p.classification === 'official' && (!p.last_ingested_at || Date.now() - new Date(p.last_ingested_at).getTime() > STALE_MIN * 60000);
+      const bad = d.providers.filter(p => p.status !== 'active' || p.error_rate > 10 || stale(p));
       list.splice(2, 0, {
         id: 'feeds', name: 'Official alert feeds', level: d.providers.length === 0 ? 'warn' : bad.length ? 'warn' : 'ok',
-        detail: d.providers.length === 0 ? 'No feeds are configured yet.' : bad.length ? `${bad.length} of ${d.providers.length} feed(s) have problems: ${bad.map(b => b.name).join(', ')}.` : `${d.providers.length} feed(s) healthy.`,
+        detail: d.providers.length === 0 ? 'No feeds are configured yet.' : bad.length ? `${bad.length} of ${d.providers.length} feed(s) have problems: ${bad.map(b => `${b.name}${stale(b) ? ` (no update in over ${STALE_MIN} min)` : ''}`).join('; ')}.` : `${d.providers.length} feed(s) healthy.`,
       });
     }
     setChecks(list);
@@ -82,9 +87,9 @@ export default function StatusPage() {
         <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: 4 }}>Is GeoAlert working right now? Checked live from your browser.</p>
       </header>
 
-      <section aria-labelledby="overall-h" className="ga-card" style={{ padding: '20px 22px', marginBottom: 20, borderLeft: `6px solid ${LEVEL_COLOR[overall]}`, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+      <section aria-labelledby="overall-h" className="st-banner" style={{ marginBottom: 28, borderLeft: `6px solid ${LEVEL_COLOR[overall]}`, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 260px' }}>
-          <h2 id="overall-h" style={{ fontSize: '1.35rem', fontWeight: 800 }} role="status">{headline}</h2>
+          <h2 id="overall-h" style={{ fontFamily: 'var(--font-serif), Georgia, serif', fontSize: '1.6rem', fontWeight: 600 }} role="status">{headline}</h2>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 4 }}>
             {checkedAt ? `Checked ${timeAgo(checkedAt)} · rechecks every 30 seconds` : 'Running checks…'}
           </p>
@@ -99,10 +104,10 @@ export default function StatusPage() {
 
       <section aria-labelledby="svc-h" style={{ marginBottom: 24 }}>
         <h2 id="svc-h" className="ga-eyebrow-h">Services</h2>
-        <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <ul className="st-list">
           {(checks ?? []).map(c => (
-            <li key={c.id} className="ga-card" style={{ padding: '14px 18px', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-              <span style={{ paddingTop: 5 }}><Dot level={c.level} /></span>
+            <li key={c.id} className="st-row" style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              <span style={{ paddingTop: 7 }}><Dot level={c.level} /></span>
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                   <strong>{c.name}</strong>
@@ -112,17 +117,17 @@ export default function StatusPage() {
               </div>
             </li>
           ))}
-          {!checks && <li className="ga-card ga-skeleton" style={{ height: 70 }} aria-hidden="true" />}
+          {!checks && <li className="ga-skeleton" style={{ height: 70 }} aria-hidden="true" />}
         </ul>
       </section>
 
       {dash && (
         <section aria-labelledby="counts-h" style={{ marginBottom: 24 }}>
           <h2 id="counts-h" className="ga-eyebrow-h">Active alerts in the system</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10 }}>
-            <div className="ga-card" style={{ padding: 14, textAlign: 'center' }}><div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-text, var(--accent))' }}>{total}</div><div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total</div></div>
+          <div className="st-stats">
+            <div className="st-stat"><div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--accent-text, var(--accent))' }}>{total}</div><div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total</div></div>
             {SEV.map(s => (
-              <div key={s} className="ga-card" style={{ padding: 14, textAlign: 'center' }}>
+              <div key={s} className="st-stat">
                 <div style={{ fontSize: '1.8rem', fontWeight: 800, color: `var(--sev-${s})` }}>{dash.alertCountsBySeverity[s] ?? 0}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'capitalize' }}>{s}</div>
               </div>
@@ -134,9 +139,9 @@ export default function StatusPage() {
       {dash && dash.providers.length > 0 && (
         <section aria-labelledby="prov-h" style={{ marginBottom: 24 }}>
           <h2 id="prov-h" className="ga-eyebrow-h">Data sources ({dash.providers.length})</h2>
-          <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <ul className="st-list">
             {dash.providers.map(p => (
-              <li key={p.source_id} className="ga-card" style={{ padding: '12px 18px', display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <li key={p.source_id} className="st-row" style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                 <div>
                   <strong>{p.name}</strong>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -193,7 +198,7 @@ function DevicePanel() {
   return (
     <section aria-labelledby="dev-h">
       <h2 id="dev-h" className="ga-eyebrow-h">Your device</h2>
-      <div className="ga-card" style={{ padding: '6px 18px' }}>
+      <div>
         <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '10px 18px', margin: '10px 0', alignItems: 'center' }}>
           <dt style={{ fontWeight: 700 }}>Connection</dt>
           <dd>{online ? 'Online' : 'Offline — showing what is saved on this device'}</dd>

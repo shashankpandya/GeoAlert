@@ -561,3 +561,14 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .h-prose ul { padding-left: 20px; list-style: disc; } .h-prose li { margin-bottom: 6px; }
 .h-prose dt { font-weight: 700; color: var(--text-primary); margin-top: 14px; }
 .h-prose dd { margin: 2px 0 0; }
+
+/* Status page */
+.st-banner { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:18px 20px; border-left:6px solid var(--border-strong); background:var(--surface-1); border-top:1px solid var(--border); border-bottom:1px solid var(--border); border-right:1px solid var(--border); border-radius:var(--radius-sm); }
+.st-list { list-style:none; border-top:1px solid var(--border); }
+.st-row { padding:14px 4px; border-bottom:1px solid var(--border); }
+.st-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+.st-stat { padding:14px 8px; text-align:center; border-left:1px solid var(--border); }
+.st-stat:first-child { border-left:0; }
+.st-stat > div:first-child { font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
+.st-stat > div:last-child { font-size:.75rem; color:var(--text-muted); font-weight:600; text-transform:capitalize; margin-top:4px; }
+@media (max-width:520px) { .st-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } .st-stat:nth-child(4) { border-left:0; } .st-stat:nth-child(n+4) { border-top:1px solid var(--border); } }

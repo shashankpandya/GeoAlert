@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // /classic/ is a static page in public/classic — Next does not serve directory indexes by itself.
+  async rewrites() {
+    return [{ source: "/classic", destination: "/classic/index.html" }];
+  },
   async headers() {
     return [
       // Classic version — no strict CSP (loads external CDN scripts + tiles)

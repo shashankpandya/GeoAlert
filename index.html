@@ -124,6 +124,7 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--cyan);outline-of
 .search-wrap .fa-search{position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:.72rem;pointer-events:none}
 select{width:100%}
 .btn-primary{background:var(--cyan);color:#000;padding:7px 14px;border-radius:var(--radius-sm);font-size:.82rem;font-weight:700;display:inline-flex;align-items:center;gap:5px;transition:all var(--transition)}
+html[data-theme="light"] .btn-primary{color:#fff}
 .btn-primary:hover{opacity:.85;transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,212,255,0.3)}
 .btn-secondary{background:var(--bg-card);color:var(--text-primary);padding:7px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);font-size:.82rem;font-weight:500;display:inline-flex;align-items:center;gap:5px;transition:all var(--transition)}
 .btn-secondary:hover{background:var(--bg-hover);border-color:var(--border-bright)}
@@ -506,7 +507,7 @@ select{width:100%}
 .welcome-box{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-xl);max-width:580px;width:100%;padding:28px;box-shadow:var(--shadow-lg),0 0 60px rgba(0,212,255,.1);display:flex;flex-direction:column;gap:18px;max-height:95vh;overflow-y:auto}
 .welcome-hero{text-align:center}
 .welcome-globe{font-size:3.5rem;line-height:1;margin-bottom:8px}
-.welcome-hero h1{font-size:1.7rem;font-weight:900;background:linear-gradient(135deg,var(--cyan),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+.welcome-hero h1{font-size:1.9rem;font-weight:700;font-family:Georgia,'Times New Roman',serif;color:var(--text-primary);margin-bottom:8px}
 .welcome-tagline{color:var(--text-secondary);font-size:.88rem;line-height:1.6}
 .welcome-features{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .wf-card{display:flex;align-items:flex-start;gap:10px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px}
@@ -1032,20 +1033,19 @@ html:not([data-theme="light"]){color-scheme:dark}
 <div id="welcomeOverlay" class="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
   <div class="welcome-box">
     <div class="welcome-hero">
-      <div class="welcome-globe">🌍</div>
-      <h1 id="welcomeTitle">Welcome to Earth Pulse</h1>
-      <p class="welcome-tagline">The world's most advanced natural intelligence platform — 3D globe, AI analysis, real-time disaster monitoring, and personalized alerts for every human on Earth.</p>
+      <h1 id="welcomeTitle">Earth Pulse</h1>
+      <p class="welcome-tagline">A live map of natural events around the world: NASA’s open events and the past week of USGS earthquakes, on a 3D globe or a flat map.</p>
     </div>
-    <div class="welcome-features">
-      <div class="wf-card"><span class="wf-icon">🌐</span><div><b>3D Globe</b><p>Interactive Three.js globe with pulsing event markers, atmosphere, and day/night rendering</p></div></div>
-      <div class="wf-card"><span class="wf-icon">🤖</span><div><b>AI Analysis</b><p>Real-time pattern recognition, predictive alerts, and cross-correlation intelligence</p></div></div>
-      <div class="wf-card"><span class="wf-icon">🚨</span><div><b>Emergency Mode</b><p>Full crisis dashboard with evacuation routes, shelter finder, and survival checklists</p></div></div>
-      <div class="wf-card"><span class="wf-icon">🔔</span><div><b>Smart Alerts</b><p>Location-based personalized alerts with AI-powered action recommendations</p></div></div>
-      <div class="wf-card"><span class="wf-icon">📊</span><div><b>Analytics</b><p>Advanced charts, compound risk analysis, and historical comparisons</p></div></div>
-      <div class="wf-card"><span class="wf-icon">🛰️</span><div><b>Space Weather</b><p>Solar flares, CME tracking, Kp index, aurora forecasts from NOAA & NASA</p></div></div>
+    <div class="welcome-features" style="display:block">
+      <ul style="list-style:disc;padding-left:20px;line-height:1.8;font-size:.9rem;text-align:left">
+        <li><b>What you see is real.</b> Events come from NASA EONET and the USGS, and are labelled with their source.</li>
+        <li><b>Click a marker</b> for details, or pick a type and time range on the left.</li>
+        <li><b>Emergency mode</b> lists general safety steps by hazard. It is not a substitute for local official warnings.</li>
+        <li><b>Want official alerts for your area?</b> Use the <a href="/map">GeoAlert live map</a>.</li>
+      </ul>
     </div>
     <div class="welcome-actions">
-      <button id="btnStartExplore" class="btn-primary btn-lg"><i class="fa fa-globe"></i> Launch Earth Pulse <span class="badge-pill">New</span></button>
+      <button id="btnStartExplore" class="btn-primary btn-lg">Open the map</button>
     </div>
     <label class="welcome-remember"><input type="checkbox" id="chkDontShow"/> Don't show again</label>
   </div>
@@ -1070,10 +1070,10 @@ html:not([data-theme="light"]){color-scheme:dark}
     <div class="help-content" id="helpContent">
       <div class="help-pane active" data-pane="overview">
         <h2 style="margin-bottom:12px">🌍 Earth Pulse v4.0</h2>
-        <p style="color:var(--text-secondary);line-height:1.7;font-size:.85rem">Earth Pulse is a planetary intelligence platform combining real NASA EONET data with an AI simulation engine to provide the most comprehensive natural disaster monitoring experience available in a browser.</p>
+        <p style="color:var(--text-secondary);line-height:1.7;font-size:.85rem">Earth Pulse maps open natural events from NASA EONET and the past week of earthquakes from the USGS. All data shown is real; each event names its source. Opening the page with <code>?demo</code> adds clearly-labelled simulated events for testing.</p>
         <div class="help-tip-box" style="margin-top:12px"><i class="fa fa-lightbulb"></i><div><b>Quick Start:</b> The 3D Globe view is your command center. Rotate by dragging, zoom with scroll, click any marker for event details. The AI panel (brain icon top-right) provides live predictions and insights.</div></div>
         <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div class="help-tip-box"><i class="fa fa-globe"></i><div><b>3D Globe:</b> Three.js globe with 500+ pre-seeded events, atmospheric shader, and event markers with severity rings.</div></div>
+          <div class="help-tip-box"><i class="fa fa-globe"></i><div><b>3D Globe:</b> Three.js globe with event markers coloured by severity. Drag to rotate, scroll to zoom.</div></div>
           <div class="help-tip-box"><i class="fa fa-brain"></i><div><b>AI Engine:</b> Pattern recognition, predictive alerts, compound risk analysis, and natural language summaries.</div></div>
           <div class="help-tip-box"><i class="fa fa-bell"></i><div><b>Alerts:</b> Add up to 5 locations. Get personalized proximity, severity, and type-based alerts with action guides.</div></div>
           <div class="help-tip-box"><i class="fa fa-triangle-exclamation"></i><div><b>Emergency Mode:</b> Press <kbd>Ctrl+E</kbd> for full crisis dashboard with survival tools and first aid.</div></div>
@@ -1096,6 +1096,9 @@ html:not([data-theme="light"]){color-scheme:dark}
 
 /* -- CONSTANTS -- */
 const EONET_BASE = 'https://eonet.gsfc.nasa.gov/api/v3';
+const USGS_QUAKES = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
+/* Everything shown is real unless the page is opened with ?demo — then simulated events are added and clearly labelled. */
+const DEMO_MODE = new URLSearchParams(location.search).has('demo');
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const CACHE_TTL = 3 * 60 * 1000;
 
@@ -1279,6 +1282,15 @@ function toast(msg, type='info', duration=3500) {
   el.innerHTML = `<span>${icons[type]||'ℹ'}</span><span>${msg}</span>`;
   document.getElementById('toastContainer').appendChild(el);
   setTimeout(() => el.remove(), duration + 400);
+}
+
+/* -- DEMO BANNER (only in ?demo) -- */
+function showDemoBanner(){
+  const b=document.createElement('div');
+  b.setAttribute('role','status');
+  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#b45309;color:#fff;padding:8px 14px;font:600 13px system-ui,sans-serif;text-align:center';
+  b.innerHTML='DEMO MODE — many events on screen are simulated and NOT real. <a href="'+location.pathname+'" style="color:#fff;text-decoration:underline">Show real data only</a>';
+  document.body.appendChild(b);
 }
 
 /* -- LOAD STATUS -- */
@@ -1891,8 +1903,7 @@ class Globe3DEngine {
       'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_normal_2048.jpg',
     ];
     const CLOUDS_URLS = [
-      'https://threejs.org/examples/textures/planets/earth_clouds_2048.png',
-      'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_clouds_2048.png',
+      'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/earth_clouds_1024.png',
     ];
 
     const loader = new THREE.TextureLoader();
@@ -3630,7 +3641,7 @@ const DashboardModule = {
           <div class="dash-section">
             <h3><i class="fa fa-info-circle"></i> About Earth Pulse</h3>
             <div class="dash-about-card">
-              <p>Earth Pulse combines real NASA EONET data with an AI simulation engine to provide comprehensive natural disaster intelligence accessible to everyone on Earth.</p>
+              <p>Earth Pulse maps real events from NASA EONET and the USGS. Nothing shown is simulated unless the page is opened in demo mode.</p>
               <div class="dash-about-sources">
                 <span class="dash-source-badge">🛰️ NASA EONET v3</span>
                 <span class="dash-source-badge">🌦️ Open-Meteo</span>
@@ -3985,6 +3996,26 @@ async function apiFetch(url, attempt=1){
   }
 }
 
+async function fetchUsgsQuakes(){
+  const res=await fetch(USGS_QUAKES);
+  if(!res.ok) throw new Error('USGS '+res.status);
+  const data=await res.json();
+  return (data.features||[]).filter(f=>f.properties&&f.properties.mag!=null).map(f=>{
+    const p=f.properties, mag=p.mag, date=new Date(p.time).toISOString(), c=f.geometry.coordinates;
+    const ev={
+      id:'usgs_'+f.id, title:'M'+mag.toFixed(1)+' Earthquake – '+(p.place||'unknown location'),
+      description:'Magnitude '+mag.toFixed(1)+', depth '+Math.round(c[2])+' km. Reported by the USGS.',
+      closed:null, link:p.url,
+      categories:[{id:'earthquakes',title:'Earthquakes'}],
+      sources:[{id:'USGS',url:p.url}],
+      geometry:[{date,type:'Point',coordinates:[c[0],c[1]],magnitudeValue:mag,magnitudeUnit:'Mw'}],
+      _depth:c[2], _simulated:false
+    };
+    ev._severity=getSeverity(ev);
+    return ev;
+  });
+}
+
 function buildEventsURL(){
   const p=State.filters;
   const url=new URL(`${EONET_BASE}/events`);
@@ -4064,8 +4095,7 @@ const App = {
     BriefingGenerator.updateBriefing();
 
     // Start live simulation
-    setLoadStatus('🔄 Starting live simulation…');
-    Simulator.startLiveSimulation();
+    if(DEMO_MODE){ setLoadStatus('Demo mode: starting simulated events…'); Simulator.startLiveSimulation(); showDemoBanner(); }
 
     // Setup UI
     this.setupUI();
@@ -4118,7 +4148,7 @@ const App = {
     });
   },
 
-  async loadEvents(){
+  async loadEvents(){ /* real data only unless ?demo */
     try{
       document.getElementById('statusText').innerHTML='<i class="fa fa-satellite-dish pulse"></i> Connecting to NASA EONET…';
       const data=await apiFetch(buildEventsURL());
@@ -4126,17 +4156,31 @@ const App = {
         const sev=getSeverity(e);
         return {...e, _severity:sev, _simulated:false};
       });
-      // Seed simulated events
-      const simulated=Simulator.seed(400);
-      State.events=[...realEvents,...simulated];
-      State.simulatedEvents=simulated;
-      toast(`✅ Loaded ${realEvents.length} live + ${simulated.length} simulated events`, 'success', 4000);
+      // Real earthquakes (EONET does not include them)
+      let quakes=[];
+      try{ quakes=await fetchUsgsQuakes(); }catch(err){ console.warn('USGS quakes unavailable',err); }
+      const live=[...realEvents,...quakes];
+      if(DEMO_MODE){
+        const simulated=Simulator.seed(400);
+        State.events=[...live,...simulated];
+        State.simulatedEvents=simulated;
+        toast('Demo mode: '+simulated.length+' SIMULATED events added to '+live.length+' real ones', 'warn', 6000);
+      }else{
+        State.events=live;
+        State.simulatedEvents=[];
+        toast('Loaded '+realEvents.length+' NASA events and '+quakes.length+' USGS earthquakes', 'success', 4000);
+      }
     }catch(e){
-      // Full simulation fallback
-      const simulated=Simulator.seed(500);
-      State.events=simulated;
-      State.simulatedEvents=simulated;
-      toast('📡 Using simulation engine (NASA API unavailable)', 'info', 5000);
+      if(DEMO_MODE){
+        const simulated=Simulator.seed(500);
+        State.events=simulated;
+        State.simulatedEvents=simulated;
+        toast('Demo mode: NASA unavailable, showing SIMULATED events only', 'warn', 6000);
+      }else{
+        State.events=[];
+        State.simulatedEvents=[];
+        toast('Could not reach NASA EONET. No events are shown — nothing is simulated. Check your connection and reload.', 'error', 9000);
+      }
     }
 
     // Update category counts
