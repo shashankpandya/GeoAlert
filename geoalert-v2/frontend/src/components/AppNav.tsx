@@ -86,7 +86,6 @@ function IconMenu({ open }: { open: boolean }) {
 const NAV_LINKS = [
   { href: '/map',     label: 'Live Map',  Icon: IconMap },
   { href: '/status',   label: 'Status',    Icon: IconSettings },
-  { href: '/privacy', label: 'Privacy',   Icon: IconLock },
 ];
 const CRISIS = { href: '/crisis', label: 'Crisis Mode', Icon: IconAlert };
 
@@ -137,19 +136,26 @@ export function AppNav() {
           ))}
         </div>
 
+        <form action="/map" method="get" role="search" className="ga-nav-search ga-nav-hide-md">
+          <label htmlFor="nav-q" className="sr-only">Search a place or event on the map</label>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="nav-q" name="q" type="search" placeholder="Search a place or event" autoComplete="off" />
+        </form>
+
         <div className="ga-nav-end">
           {/* Always-reachable emergency shortcut — visible on every screen size */}
           <Link href={CRISIS.href} className="ga-nav-link ga-nav-crisis" aria-current={isActive(CRISIS.href) ? 'page' : undefined}>
             <CRISIS.Icon />{CRISIS.label}
           </Link>
 
-          <div
+          <Link
+            href="/status"
             className="ga-nav-hide-sm"
-            role="status"
+            aria-label={`Alert service ${apiLabel} — open system status`}
             title={apiOnline ? `Alert service online — ${API_BASE}` : apiOnline === false ? 'Alert service unreachable — showing cached data where possible' : 'Checking alert service…'}
             style={{
-              display: 'flex', alignItems: 'center', gap: 5,
-              fontSize: '0.72rem', fontWeight: 600, cursor: 'default', flexShrink: 0,
+              display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none',
+              fontSize: '0.72rem', fontWeight: 600, flexShrink: 0,
               color: apiOnline === null ? 'var(--text-muted)' : apiOnline ? 'var(--status-online)' : 'var(--status-offline)',
               padding: '0 9px', height: 28, borderRadius: 'var(--radius-full)',
               background: 'var(--surface-2)', border: '1px solid var(--border)',
@@ -160,7 +166,7 @@ export function AppNav() {
               background: apiOnline === null ? 'var(--text-subtle)' : apiOnline ? 'var(--status-online)' : 'var(--status-offline)',
             }} />
             <span>Service {apiLabel}</span>
-          </div>
+          </Link>
 
           <A11yToolbar />
 
@@ -180,6 +186,10 @@ export function AppNav() {
 
       {menuOpen && (
         <div id="ga-mobile-menu" className="ga-mobile-menu">
+          <form action="/map" method="get" role="search" className="ga-nav-search" style={{ margin: '4px 4px 8px', display: 'flex' }}>
+            <label htmlFor="menu-q" className="sr-only">Search a place or event on the map</label>
+            <input id="menu-q" name="q" type="search" placeholder="Search a place or event" autoComplete="off" />
+          </form>
           <Link href="/" className="ga-menu-item" aria-current={pathname === '/' ? 'page' : undefined}><IconHome />Home</Link>
           <Link href="/map" className="ga-menu-item" aria-current={isActive('/map') ? 'page' : undefined}><IconMap />Live Map</Link>
           <Link href="/crisis" className="ga-menu-item crisis" aria-current={isActive('/crisis') ? 'page' : undefined}><IconAlert />Crisis Mode — text only</Link>

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import type { Alert, AlertsResponse, Severity } from '@/types';
-import { API_BASE } from '@/lib/api';
+import type { Alert, Severity } from '@/types';
+import { fetchAlertsPaged } from '@/lib/api';
 import { compactGeometry } from '@/lib/geo';
 import { EMERGENCY_NUMBERS } from '@/lib/guidance';
 import { CrisisBoard, type BoardAlert } from '@/components/CrisisBoard';
@@ -27,16 +27,15 @@ function toBoard(a: Alert): BoardAlert {
   };
 }
 
-async function loadAlerts(): Promise<{ alerts: BoardAlert[] } | { error: string }> {
+async function loadAlerts(): Promise<{ alerts: BoardAlert[]; total: number } | { error: string }> {
   try {
-    const res = await fetch(`${API_BASE}/api/alerts?limit=200`, { cache: 'no-store', signal: AbortSignal.timeout(9000) });
-    if (!res.ok) return { error: `The alert service responded with an error (${res.status}).` };
-    const data: AlertsResponse = await res.json();
-    const alerts = data.alerts.map(toBoard)
+    const { alerts: raw, total } = await fetchAlertsPaged(1000, 15000, { cache: 'no-store' });
+    const alerts = raw.map(toBoard)
       .sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity) || +new Date(b.effective) - +new Date(a.effective));
-    return { alerts };
-  } catch {
-    return { error: 'The alert service could not be reached.' };
+    return { alerts, total };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : '';
+    return { error: m.startsWith('API ') ? `The alert service responded with an error (${m.slice(4)}).` : 'The alert service could not be reached.' };
   }
 }
 
@@ -81,7 +80,7 @@ export default async function CrisisPage() {
             <CrisisOfflineFallback />
           </>
         ) : (
-          <CrisisBoard alerts={result.alerts} fetchedAt={fetchedAt} />
+          <CrisisBoard alerts={result.alerts} total={result.total} fetchedAt={fetchedAt} />
         )}
 
         <p className="ga-no-print" style={{ marginTop: 28, fontSize: '0.8rem', color: 'var(--text-muted)' }}>

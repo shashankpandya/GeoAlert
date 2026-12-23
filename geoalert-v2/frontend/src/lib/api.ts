@@ -4,14 +4,29 @@ export const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:800
 
 export const SEVERITY_ORDER = ['extreme', 'severe', 'moderate', 'minor'] as const;
 
-/** Fetch active alerts. Throws on network/HTTP failure so callers can show a real error state. */
-export async function fetchAlerts(limit = 200, timeoutMs = 10000): Promise<Alert[]> {
-  const res = await fetch(`${API_BASE}/api/alerts?limit=${limit}`, {
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!res.ok) throw new Error(`API ${res.status}`);
-  const data: AlertsResponse = await res.json();
-  return data.alerts;
+const PAGE = 200; // the API's per-request maximum
+
+/**
+ * Fetch active alerts, following pagination so nothing is silently dropped
+ * (the API returns newest first and at most 200 per request).
+ * Throws on network/HTTP failure so callers can show a real error state.
+ */
+export async function fetchAlertsPaged(max = 1000, timeoutMs = 12000, init?: RequestInit): Promise<{ alerts: Alert[]; total: number }> {
+  const get = async (offset: number): Promise<AlertsResponse> => {
+    const res = await fetch(`${API_BASE}/api/alerts?limit=${PAGE}&offset=${offset}`, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) throw new Error(`API ${res.status}`);
+    return res.json();
+  };
+  const first = await get(0);
+  const total = first.metadata?.total ?? first.alerts.length;
+  const offsets: number[] = [];
+  for (let o = PAGE; o < Math.min(total, max); o += PAGE) offsets.push(o);
+  const rest = await Promise.all(offsets.map(get));
+  return { alerts: [first.alerts, ...rest.map(r => r.alerts)].flat().slice(0, max), total };
+}
+
+export async function fetchAlerts(max = 1000, timeoutMs = 12000): Promise<Alert[]> {
+  return (await fetchAlertsPaged(max, timeoutMs)).alerts;
 }
 
 /** Human-friendly relative time: "just now", "12 min ago", "3 h ago", "2 d ago". */

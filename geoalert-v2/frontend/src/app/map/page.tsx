@@ -7,6 +7,7 @@ import type { AlertFeatureCollection, Alert, MinimalAlert, Severity } from '@/ty
 import { calculateFreshness } from '@/types';
 import { AlertDetailsPanel } from '@/components/AlertDetailsPanel';
 import { saveOfflinePackage, getSetting } from '@/lib/offline-db';
+import { hasRealLocation, placeMatcher } from '@/lib/geo';
 import { fetchAlerts, describeFetchError, timeAgo } from '@/lib/api';
 import { fetchWorldEvents } from '@/lib/eonet';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
@@ -32,7 +33,7 @@ function alertsToGeoJSON(alerts: Alert[]): AlertFeatureCollection {
   return {
     type: 'FeatureCollection',
     features: alerts
-      .filter(a => a.geometry && (a.geometry as { type?: string }).type)
+      .filter(a => a.geometry && (a.geometry as { type?: string }).type && hasRealLocation(a.geometry))
       .map(a => ({
         type: 'Feature' as const,
         geometry: a.geometry,
@@ -88,7 +89,7 @@ export default function MapPage() {
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
     try {
-      const alerts = await fetchAlerts(200);
+      const alerts = await fetchAlerts(1000);
       hasLiveData.current = true;
       setAllAlerts(alerts);
       setLastFetch(new Date());
@@ -150,13 +151,14 @@ export default function MapPage() {
   const selectedAlert = selectedId ? alertsById.get(selectedId) ?? null : null;
 
   const q = searchQuery.trim().toLowerCase();
+  const matchQ = useMemo(() => placeMatcher(q), [q]);
   const filteredAlerts = useMemo(() => allAlerts
     .filter(a => severityFilter === 'all' || a.severity === severityFilter)
-    .filter(a => !q || a.event.toLowerCase().includes(q) || a.category?.toLowerCase().includes(q) || a.headline?.toLowerCase().includes(q) || a.areas?.some(ar => ar.toLowerCase().includes(q)))
+    .filter(a => matchQ(`${a.event} ${a.category ?? ''} ${a.headline ?? ''} ${(a.areas ?? []).join(', ')}`.toLowerCase()))
     .sort((a, b) => (a.origin === 'world' && b.origin === 'world')
       ? +new Date(b.effective) - +new Date(a.effective)
       : SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity)),
-  [allAlerts, severityFilter, q]);
+  [allAlerts, severityFilter, matchQ]);
 
   const countBySeverity = useMemo(() => allAlerts.filter(a => a.origin !== 'world').reduce<Record<string, number>>((acc, a) => {
     acc[a.severity] = (acc[a.severity] || 0) + 1; return acc;
@@ -188,7 +190,7 @@ export default function MapPage() {
   const statusChip = extremeCount > 0 ? (
     <span className="ga-badge ga-badge-extreme" style={{ border:'1px solid var(--sev-extreme)', padding:'3px 10px' }}>
       <span aria-hidden="true" style={{ width:6, height:6, borderRadius:'50%', background:'var(--sev-extreme)', animation:'pulse-dot 1.5s ease infinite' }} />
-      {extremeCount} extreme · {allAlerts.length} shown
+      {extremeCount} extreme · {allAlerts.length} {layer === 'world' ? 'events' : 'alerts'}
     </span>
   ) : (
     <span className="ga-badge ga-badge-minor" style={{ border:'1px solid var(--sev-minor)', padding:'3px 10px' }}>

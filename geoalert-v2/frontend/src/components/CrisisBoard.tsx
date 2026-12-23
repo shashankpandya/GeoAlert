@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { MinimalAlert, Severity } from '@/types';
-import { nearby, type LatLon } from '@/lib/geo';
+import { nearby, placeMatcher, type LatLon } from '@/lib/geo';
 import { getGuidance, GUIDANCE_NOTE } from '@/lib/guidance';
 import { saveOfflinePackage } from '@/lib/offline-db';
 import { timeAgo } from '@/lib/api';
@@ -18,7 +18,7 @@ function summary(list: BoardAlert[], where?: string) {
   return `GeoAlert — active alerts${where ? ` ${where}` : ''} (${new Date().toLocaleString()})\n${lines.join('\n')}\nCall your local emergency number if you are in danger. ${typeof location !== 'undefined' ? location.origin : ''}/crisis`;
 }
 
-export function CrisisBoard({ alerts, fetchedAt }: { alerts: BoardAlert[]; fetchedAt: string }) {
+export function CrisisBoard({ alerts, total, fetchedAt }: { alerts: BoardAlert[]; total: number; fetchedAt: string }) {
   const router = useRouter();
   const [sev, setSev] = useState<Severity | null>(null);
   const [q, setQ] = useState('');
@@ -72,13 +72,14 @@ export function CrisisBoard({ alerts, fetchedAt }: { alerts: BoardAlert[]; fetch
   const nearMap = useMemo(() => new Map((near ?? []).map(n => [n.item.id, n])), [near]);
 
   const counts = ORDER.reduce<Record<string, number>>((acc, s) => ({ ...acc, [s]: alerts.filter(a => a.severity === s).length }), {});
-  const needle = q.trim().toLowerCase();
+  const matchQ = useMemo(() => placeMatcher(q), [q]);
   const list = useMemo(() => {
-    let l = alerts.filter(a => (!sev || a.severity === sev) && (!needle || `${a.event} ${a.headline} ${a.areas.join(' ')}`.toLowerCase().includes(needle)));
+    let l = alerts.filter(a => (!sev || a.severity === sev) && matchQ(`${a.event} ${a.headline} ${a.areas.join(', ')}`.toLowerCase()));
     if (pos) l = [...l].sort((a, b) => (nearMap.get(a.id)?.km ?? 1e9) - (nearMap.get(b.id)?.km ?? 1e9) || ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity));
     return l;
-  }, [alerts, sev, needle, pos, nearMap]);
+  }, [alerts, sev, matchQ, pos, nearMap]);
 
+  const unlocated = alerts.filter(a => !a.geo).length;
   const inside = (near ?? []).filter(n => n.inside);
   const close = (near ?? []).filter(n => !n.inside);
   const topInside = inside.sort((a, b) => ORDER.indexOf(a.item.severity) - ORDER.indexOf(b.item.severity));
@@ -129,7 +130,7 @@ export function CrisisBoard({ alerts, fetchedAt }: { alerts: BoardAlert[]; fetch
               </p>
             ) : (
               <p role="status" style={{ padding: '10px 14px', borderRadius: 'var(--radius-md)', background: 'var(--sev-minor-bg)', color: 'var(--sev-minor-text)', border: '1px solid var(--sev-minor)', marginBottom: 10 }}>
-                No listed alerts cover or sit within 75 km of your location. This only reflects the sources we follow — stay aware of local official channels.
+                No alert with a mapped area covers or sits within 75 km of your location (checked {alerts.length - unlocated} mapped alert{alerts.length - unlocated === 1 ? '' : 's'}{total > alerts.length ? ` of ${total}` : ''}). {unlocated > 0 ? `${unlocated} other alert${unlocated === 1 ? ' has' : 's have'} no mapped area — search your county or town in the box below. ` : ''}This only reflects the sources we follow, so stay aware of local official channels.
               </p>
             )}
             {guide && (

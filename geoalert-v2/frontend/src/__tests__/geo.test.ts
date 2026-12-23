@@ -56,3 +56,18 @@ describe('guidance', () => {
     expect(getGuidance('Something unusual').id).toBe('general');
   });
 });
+
+import { placeMatcher } from '@/lib/geo';
+describe('placeMatcher', () => {
+  it('matches full state names against abbreviations in area lists', () => {
+    const m = placeMatcher('Texas');
+    expect(m('flood watch dallas, tx, tarrant, tx')).toBe(true);
+    expect(m('winter storm denver, co')).toBe(false);
+    expect(m('mentions texas directly')).toBe(true);
+  });
+  it('does not match abbreviation inside other words', () => {
+    expect(placeMatcher('oregon')('portland metro, or')).toBe(true);
+    expect(placeMatcher('texas')('latex')).toBe(false);
+  });
+  it('empty query matches everything', () => { expect(placeMatcher('')('x')).toBe(true); });
+});

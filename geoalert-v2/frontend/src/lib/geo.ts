@@ -11,6 +11,14 @@ export function haversineKm(a: LatLon, b: LatLon): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+/** The backend stores alerts it could not locate as a Point at (0,0) — treat that as "no location". */
+export function hasRealLocation(g: unknown): boolean {
+  const geom = g as { type?: string; coordinates?: unknown } | undefined;
+  if (!geom?.type) return false;
+  if (geom.type === 'Point') { const c = geom.coordinates as number[]; return !(c?.[0] === 0 && c?.[1] === 0); }
+  return true;
+}
+
 function polygons(g: unknown): Ring[][] {
   const geom = g as { type?: string; coordinates?: unknown; geometries?: unknown[] } | undefined;
   if (!geom) return [];
@@ -53,6 +61,7 @@ function segDistKm(p: LatLon, a: number[], b: number[]): number {
 
 /** 0 if inside; otherwise approximate distance in km to the nearest edge / point. Infinity if no geometry. */
 export function distanceToGeometryKm(g: unknown, p: LatLon): number {
+  if (!hasRealLocation(g)) return Infinity;
   if (pointInGeometry(g, p)) return 0;
   let best = Infinity;
   for (const pt of points(g)) best = Math.min(best, haversineKm(p, { lat: pt[1], lon: pt[0] }));
@@ -93,11 +102,32 @@ const round2 = (c: unknown): unknown => Array.isArray(c) ? (typeof c[0] === 'num
  */
 export function compactGeometry(g: unknown, maxVertices = 80): { geometry: unknown; approx: boolean } | null {
   const geom = g as { type?: string; coordinates?: unknown } | undefined;
-  if (!geom?.type) return null;
+  if (!geom?.type || !hasRealLocation(geom)) return null;
   if (geom.type === 'Point') return { geometry: { type: 'Point', coordinates: round2(geom.coordinates) }, approx: false };
   if (vertexCount(geom.coordinates) <= maxVertices) return { geometry: { type: geom.type, coordinates: round2(geom.coordinates) }, approx: false };
   const b = bboxOf(geom);
   if (!b) return null;
   const [x0, y0, x1, y1] = b.map(n => Math.round(n * 100) / 100);
   return { geometry: { type: 'Polygon', coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] }, approx: true };
+}
+
+const US_STATES: Record<string, string> = {
+  alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE',
+  florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA', kansas: 'KS', kentucky: 'KY',
+  louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN', mississippi: 'MS', missouri: 'MO',
+  montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY',
+  'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR', pennsylvania: 'PA', 'rhode island': 'RI',
+  'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT', vermont: 'VT', virginia: 'VA',
+  washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY', 'puerto rico': 'PR', guam: 'GU',
+};
+
+/**
+ * Builds a place matcher. Alerts list areas as "Dallas, TX", so "Texas" also has to match ", TX".
+ * Returns a function testing a lowercase haystack.
+ */
+export function placeMatcher(query: string): (haystack: string) => boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return () => true;
+  const abbr = US_STATES[q];
+  return (h: string) => h.includes(q) || (!!abbr && new RegExp(`(^|[\\s,(])${abbr.toLowerCase()}($|[\\s,;)])`).test(h));
 }

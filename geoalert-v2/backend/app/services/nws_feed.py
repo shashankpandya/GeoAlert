@@ -81,7 +81,8 @@ async def fetch_nws_alerts(
         limit: Maximum alerts to return
     """
     url = f"{NWS_API_BASE}/alerts/active"
-    params: Dict[str, Any] = {"limit": min(limit, 500), "status": "actual"}
+    # NWS rejects a "limit" query parameter on /alerts/active (HTTP 400), so trim client-side.
+    params: Dict[str, Any] = {"status": "actual"}
     if area:
         params["area"] = area.upper()
     if severity:
@@ -99,11 +100,86 @@ async def fetch_nws_alerts(
             logger.error(f"NWS API request failed: {e}")
             return []
 
-    features = data.get("features", [])
+    features = data.get("features", [])[: max(1, min(limit, 500))]
     logger.info(f"NWS returned {len(features)} features")
+
+    # Most NWS alerts (zone-based ones) carry no polygon, only a list of affected zones.
+    # Resolve those to real shapes so they land on the map and in "near me" checks.
+    zone_urls = []
+    for feature in features:
+        if not feature.get("geometry"):
+            zone_urls.extend((feature.get("properties") or {}).get("affectedZones") or [])
+    zones = await _resolve_zones(zone_urls)
+
     results = []
     for feature in features:
+        if not feature.get("geometry"):
+            geom = _union_zones((feature.get("properties") or {}).get("affectedZones") or [], zones)
+            if geom:
+                feature = {**feature, "geometry": geom}
         parsed = _parse_nws_feature(feature)
         if parsed:
             results.append(parsed)
     return results
+
+
+# --- zone geometry resolution -------------------------------------------------
+_ZONE_CACHE: Dict[str, Optional[Dict[str, Any]]] = {}
+MAX_ZONE_FETCHES = 900       # per sync, to stay polite to api.weather.gov
+MAX_ZONES_PER_ALERT = 12     # bigger alerts are drawn from their first zones
+ZONE_CONCURRENCY = 8
+
+
+async def _resolve_zones(urls: List[str]) -> Dict[str, Optional[Dict[str, Any]]]:
+    import asyncio
+    wanted = list(dict.fromkeys(u for u in urls if u))
+    todo = [u for u in wanted if u not in _ZONE_CACHE][:MAX_ZONE_FETCHES]
+    sem = asyncio.Semaphore(ZONE_CONCURRENCY)
+
+    async def one(client: httpx.AsyncClient, url: str) -> None:
+        async with sem:
+            try:
+                r = await client.get(url, headers=NWS_HEADERS)
+                r.raise_for_status()
+                _ZONE_CACHE[url] = r.json().get("geometry")
+            except Exception as e:  # leave uncached so a later sync can retry
+                logger.warning(f"NWS zone fetch failed for {url}: {e}")
+
+    if todo:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            await asyncio.gather(*(one(client, u) for u in todo))
+    return {u: _ZONE_CACHE.get(u) for u in wanted}
+
+
+def _union_zones(zone_urls: List[str], zones: Dict[str, Optional[Dict[str, Any]]]) -> Optional[Dict[str, Any]]:
+    """Combine zone shapes into one MultiPolygon (no geometry processing, just collection)."""
+    polys: List[Any] = []
+
+    def slim(poly: Any) -> Any:
+        # ~1 km precision, consecutive duplicates dropped: keeps payloads small
+        out = []
+        for ring in poly:
+            pts: List[Any] = []
+            for x, y in ring:
+                p = [round(x, 2), round(y, 2)]
+                if not pts or pts[-1] != p:
+                    pts.append(p)
+            if len(pts) >= 4:
+                out.append(pts)
+        return out
+
+    budget = 3000  # max vertices per alert; huge marine alerts are drawn from their first zones
+    for url in zone_urls[:MAX_ZONES_PER_ALERT]:
+        if budget <= 0:
+            break
+        g = zones.get(url)
+        if not g:
+            continue
+        if g.get("type") == "Polygon":
+            polys.append(slim(g["coordinates"]))
+            budget -= sum(len(r) for r in polys[-1])
+        elif g.get("type") == "MultiPolygon":
+            polys.extend(slim(p) for p in g["coordinates"])
+            budget -= sum(len(r) for poly in polys[-len(g["coordinates"]):] for r in poly)
+    polys = [p for p in polys if p]
+    return {"type": "MultiPolygon", "coordinates": polys} if polys else None
