@@ -85,7 +85,7 @@ function IconMenu({ open }: { open: boolean }) {
 // Primary destinations, ordered by how often people need them.
 const NAV_LINKS = [
   { href: '/map',     label: 'Live Map',  Icon: IconMap },
-  { href: '/admin',   label: 'Status',    Icon: IconSettings },
+  { href: '/status',   label: 'Status',    Icon: IconSettings },
   { href: '/privacy', label: 'Privacy',   Icon: IconLock },
 ];
 const CRISIS = { href: '/crisis', label: 'Crisis Mode', Icon: IconAlert };
@@ -183,7 +183,7 @@ export function AppNav() {
           <Link href="/" className="ga-menu-item" aria-current={pathname === '/' ? 'page' : undefined}><IconHome />Home</Link>
           <Link href="/map" className="ga-menu-item" aria-current={isActive('/map') ? 'page' : undefined}><IconMap />Live Map</Link>
           <Link href="/crisis" className="ga-menu-item crisis" aria-current={isActive('/crisis') ? 'page' : undefined}><IconAlert />Crisis Mode — text only</Link>
-          <Link href="/admin" className="ga-menu-item" aria-current={isActive('/admin') ? 'page' : undefined}><IconSettings />System status</Link>
+          <Link href="/status" className="ga-menu-item" aria-current={isActive('/status') ? 'page' : undefined}><IconSettings />System status</Link>
           <Link href="/privacy" className="ga-menu-item" aria-current={isActive('/privacy') ? 'page' : undefined}><IconLock />Privacy &amp; data</Link>
           <a href="/classic/" className="ga-menu-item"><IconGlobe />Classic Earth Pulse (v1)</a>
           <div style={{ padding: '10px 12px 0', fontSize: '0.78rem', color: 'var(--text-muted)' }} role="status">

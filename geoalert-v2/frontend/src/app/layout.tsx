@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import Script from 'next/script';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
@@ -11,6 +12,8 @@ const display = Plus_Jakarta_Sans({ variable: '--font-display', subsets: ['latin
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 export const metadata: Metadata = {
+  manifest: '/manifest.json',
+  icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
   title: { default: 'GeoAlert — Safety-first crisis alerts', template: '%s | GeoAlert' },
   description: 'Real-time emergency alert platform with offline support, official source verification, and WCAG 2.2 AA accessibility.',
 };
@@ -55,6 +58,7 @@ function SiteFooter() {
         <nav aria-label="Footer" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
           <Link href="/map" style={{ color: 'var(--text-muted)' }}>Live Map</Link>
           <Link href="/crisis" style={{ color: 'var(--text-muted)' }}>Crisis Mode</Link>
+          <Link href="/status" style={{ color: 'var(--text-muted)' }}>Status</Link>
           <Link href="/privacy" style={{ color: 'var(--text-muted)' }}>Privacy</Link>
           <a href="/classic/" style={{ color: 'var(--text-muted)' }}>Classic (v1)</a>
         </nav>
@@ -84,6 +88,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </main>
           <SiteFooter />
+          <Script src="/sw-register.js" strategy="afterInteractive" />
         </ThemeProvider>
       </body>
     </html>

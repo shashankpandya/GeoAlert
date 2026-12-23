@@ -469,7 +469,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 }
 
 @media print {
-  .ga-nav, .ga-skip, .ga-mobile-menu, .ga-footer-site { display: none !important; }
+  .ga-nav, .ga-skip, .ga-mobile-menu, .ga-footer-site, .ga-no-print { display: none !important; }
 }
 
 /* ── Color-mix fallback ────────────────────────────── */
@@ -572,3 +572,10 @@ main#main-content > * { animation: pageIn 380ms ease backwards; } /* backwards o
   .ga-float-a { left:0; }
 }
 @media (max-width: 480px) { .ga-float-b { display:none; } .ga-search-hero .ga-btn { padding:0 16px; } }
+
+/* ═══════════ Status / shared headings ═══════════ */
+.ga-eyebrow-h { font-size:.8rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; margin-bottom:12px; }
+@media print {
+  .ga-card, article { break-inside: avoid; }
+  body { background:#fff !important; color:#000 !important; }
+}

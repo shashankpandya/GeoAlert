@@ -1,8 +1,6 @@
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function() {
-    navigator.serviceWorker.register('/sw.js').then(
-      function(reg) { console.log('[GeoAlert SW] registered:', reg.scope); },
-      function(err) { console.warn('[GeoAlert SW] registration failed:', err); }
-    );
-  });
-}
+// Registers the offline service worker (see /sw.js). Safe to run after the load event.
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  function reg() { navigator.serviceWorker.register('/sw.js').catch(function (e) { console.warn('[GeoAlert] offline mode unavailable:', e); }); }
+  if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
+})();
