@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import Link from 'next/link';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -67,13 +66,10 @@ export default function AdminPage() {
     : 0;
 
   return (
-    <main
-      role="main"
+    <div
       style={{
-        minHeight: 'calc(100vh - 56px)',
-        background: 'var(--bg)',
         color: 'var(--text-primary)',
-        padding: '24px 20px',
+        padding: 'clamp(16px, 4vw, 28px) 20px',
         maxWidth: 1100,
         margin: '0 auto',
       }}
@@ -81,10 +77,8 @@ export default function AdminPage() {
       {/* Page header */}
       <header style={{ marginBottom: 28, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
-            Admin Dashboard
-          </h1>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 3 }}>
+          <h1 className="ga-page-title">System status</h1>
+          <p role="status" style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 3 }}>
             {loading
               ? 'Loading...'
               : data
@@ -291,6 +285,6 @@ export default function AdminPage() {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }

@@ -7,39 +7,39 @@ type Theme = 'light' | 'dark';
 interface ThemeContextValue {
   theme: Theme;
   toggle: () => void;
+  setTheme: (t: Theme) => void;
   mounted: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: 'dark',
   toggle: () => {},
+  setTheme: () => {},
   mounted: false,
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark');
+  const [theme, setThemeState] = useState<Theme>('dark');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const stored = localStorage.getItem('ga-theme') as Theme | null;
     const osPrefer = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     const initial = stored ?? osPrefer;
-    setTheme(initial);
+    setThemeState(initial);
     document.documentElement.setAttribute('data-theme', initial);
     setMounted(true);
   }, []);
 
-  const toggle = () => {
-    setTheme(prev => {
-      const next: Theme = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('ga-theme', next);
-      document.documentElement.setAttribute('data-theme', next);
-      return next;
-    });
+  const setTheme = (next: Theme) => {
+    setThemeState(next);
+    try { localStorage.setItem('ga-theme', next); } catch {}
+    document.documentElement.setAttribute('data-theme', next);
   };
+  const toggle = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
   return (
-    <ThemeContext.Provider value={{ theme, toggle, mounted }}>
+    <ThemeContext.Provider value={{ theme, toggle, setTheme, mounted }}>
       {children}
     </ThemeContext.Provider>
   );

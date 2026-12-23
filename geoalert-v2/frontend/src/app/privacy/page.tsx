@@ -15,9 +15,9 @@ export default function PrivacyPage() {
   };
 
   return (
-    <main role="main" style={{ maxWidth: 780, margin: '0 auto', padding: '48px 24px', background: 'var(--bg)', minHeight: 'calc(100vh - 56px)' }}>
+    <div style={{ maxWidth: 780, margin: '0 auto', padding: 'clamp(24px, 5vw, 48px) 20px' }}>
       <div style={{ marginBottom: 32 }}>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8, letterSpacing: '-0.02em' }}>
+        <h1 className="ga-page-title" style={{ marginBottom: 8 }}>
           Privacy Policy
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
@@ -28,19 +28,19 @@ export default function PrivacyPage() {
       {[
         {
           id: 'location',
-          title: '📍 Location Data',
+          title: 'Location Data',
           content: 'GeoAlert uses your approximate location (rounded to ±1km) only to filter relevant alerts. Precise GPS coordinates are never sent to our servers, never stored in databases, and never logged.',
           list: null,
         },
         {
           id: 'storage',
-          title: '💾 Local Storage',
+          title: 'Local Storage',
           content: 'Alert data cached offline is stored only in your browser\'s IndexedDB. It never leaves your device unless you explicitly share it. You can clear it at any time below.',
           list: null,
         },
         {
           id: 'rights',
-          title: '⚖️ Your Rights',
+          title: 'Your Rights',
           content: null,
           list: [
             'Export all data associated with your session',
@@ -50,7 +50,7 @@ export default function PrivacyPage() {
         },
         {
           id: 'tracking',
-          title: '🚫 What We Don\'t Do',
+          title: 'What We Don\'t Do',
           content: null,
           list: [
             'No advertising or third-party analytics',
@@ -85,13 +85,14 @@ export default function PrivacyPage() {
         <h2 id="actions-heading" style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Data Controls</h2>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <a href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/user/export`} className="ga-btn ga-btn-primary ga-btn-lg">
-            ⬇ Export My Data
+            Export my data
           </a>
           <button
             onClick={handleClear}
+            aria-live="polite"
             className={`ga-btn ga-btn-lg ${cleared ? 'ga-btn-ghost' : 'ga-btn-danger'}`}
           >
-            {cleared ? '✓ Cleared!' : '🗑 Clear Location Data'}
+            {cleared ? '✓ Cleared' : 'Clear location data'}
           </button>
         </div>
         <p style={{ marginTop: 12, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -102,6 +103,6 @@ export default function PrivacyPage() {
       <div style={{ marginTop: 32, fontSize: '0.8rem', color: 'var(--text-subtle)' }}>
         <Link href="/" style={{ color: 'var(--text-muted)' }}>← Back to GeoAlert</Link>
       </div>
-    </main>
+    </div>
   );
 }

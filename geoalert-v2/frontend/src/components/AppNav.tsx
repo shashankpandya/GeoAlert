@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ThemeToggle } from './ThemeProvider';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+import { A11yToolbar } from './A11yToolbar';
+import { API_BASE } from '@/lib/api';
 
 function useApiStatus() {
   const [online, setOnline] = useState<boolean | null>(null);
@@ -61,132 +60,137 @@ function IconGlobe() {
   );
 }
 
+function IconHome() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1h-5v-7H9v7H4a1 1 0 01-1-1z"/>
+    </svg>
+  );
+}
+function IconLock() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+    </svg>
+  );
+}
+function IconMenu({ open }: { open: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      {open ? <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></> : <><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></>}
+    </svg>
+  );
+}
+
+// Primary destinations, ordered by how often people need them.
 const NAV_LINKS = [
-  { href: '/map',    label: 'Live Map',  Icon: IconMap },
-  { href: '/crisis', label: 'Crisis',    Icon: IconAlert },
-  { href: '/admin',  label: 'Dashboard', Icon: IconSettings },
+  { href: '/map',     label: 'Live Map',  Icon: IconMap },
+  { href: '/admin',   label: 'Status',    Icon: IconSettings },
+  { href: '/privacy', label: 'Privacy',   Icon: IconLock },
 ];
+const CRISIS = { href: '/crisis', label: 'Crisis Mode', Icon: IconAlert };
 
 export function AppNav() {
   const pathname = usePathname();
   const apiOnline = useApiStatus();
+  // Menu is open only for the page it was opened on, so navigating closes it without an effect.
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const menuOpen = openFor === pathname;
+  const setMenuOpen = (v: boolean | ((o: boolean) => boolean)) =>
+    setOpenFor(prev => ((typeof v === 'function' ? v(prev === pathname) : v) ? pathname : null));
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
+  const apiLabel = apiOnline === null ? 'checking' : apiOnline ? 'online' : 'offline';
+
+  // Close the mobile menu on Escape.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpenFor(null); menuBtnRef.current?.focus(); } };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   return (
-    <nav className="ga-nav" role="navigation" aria-label="Main navigation">
-      {/* Logo */}
-      <Link
-        href="/"
-        style={{
-          display: 'flex', alignItems: 'center', gap: 8,
-          fontWeight: 800, fontSize: '1rem',
-          color: 'var(--text-primary)', textDecoration: 'none',
-          letterSpacing: '-0.03em', marginRight: 4, flexShrink: 0,
-        }}
-        aria-label="GeoAlert home"
-      >
-        <span style={{ color: 'var(--accent)', display: 'flex' }}>
-          <IconGlobe />
-        </span>
-        <span>GeoAlert</span>
-        <span style={{
-          fontSize: '0.58rem', fontWeight: 700, padding: '1px 5px',
-          background: 'var(--accent)', color: '#fff',
-          borderRadius: 'var(--radius-full)', letterSpacing: '0.04em',
-          lineHeight: 1.6,
-        }}>
-          v2
-        </span>
-      </Link>
-
-      {/* Divider */}
-      <span style={{ width: 1, height: 20, background: 'var(--border)', flexShrink: 0, marginRight: 4 }} aria-hidden="true" />
-
-      {/* Nav links */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1 }}>
-        {NAV_LINKS.map(({ href, label, Icon }) => {
-          const active = pathname === href || pathname.startsWith(href + '/');
-          return (
-            <Link
-              key={href}
-              href={href}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 5,
-                padding: '0 10px', height: 32, borderRadius: 'var(--radius-sm)',
-                fontSize: '0.85rem', fontWeight: active ? 600 : 500,
-                color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                background: active ? 'var(--surface-2)' : 'transparent',
-                textDecoration: 'none',
-                transition: 'all var(--transition)',
-                border: active ? '1px solid var(--border)' : '1px solid transparent',
-                minHeight: 'unset',
-              }}
-              aria-current={active ? 'page' : undefined}
-            >
-              <Icon />
-              {label}
-            </Link>
-          );
-        })}
-      </div>
-
-      {/* Right side */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' }}>
-        {/* API status */}
-        <div
-          title={
-            apiOnline === null
-              ? 'Checking API status...'
-              : apiOnline
-              ? `Backend online — ${API_BASE}`
-              : 'Backend offline'
-          }
+    <>
+      <nav className="ga-nav" aria-label="Main navigation">
+        <Link
+          href="/"
           style={{
-            display: 'flex', alignItems: 'center', gap: 5,
-            fontSize: '0.72rem', fontWeight: 600,
-            color: apiOnline === null
-              ? 'var(--text-subtle)'
-              : apiOnline
-              ? 'var(--status-online)'
-              : 'var(--status-offline)',
-            padding: '0 8px', height: 26, borderRadius: 'var(--radius-full)',
-            background: 'var(--surface-2)', border: '1px solid var(--border)',
-            cursor: 'default', flexShrink: 0,
+            display: 'flex', alignItems: 'center', gap: 8,
+            fontWeight: 800, fontSize: '1rem',
+            color: 'var(--text-primary)', textDecoration: 'none',
+            letterSpacing: '-0.03em', marginRight: 8, flexShrink: 0,
           }}
-          role="status"
-          aria-label={`API ${apiOnline === null ? 'checking' : apiOnline ? 'online' : 'offline'}`}
+          aria-label="GeoAlert home"
+          aria-current={pathname === '/' ? 'page' : undefined}
         >
-          <span style={{
-            width: 6, height: 6, borderRadius: '50%', flexShrink: 0,
-            background: apiOnline === null
-              ? 'var(--text-subtle)'
-              : apiOnline
-              ? 'var(--status-online)'
-              : 'var(--status-offline)',
-            boxShadow: apiOnline === true ? '0 0 0 2px rgba(22,163,74,.2)' : 'none',
-          }} />
-          API
+          <span style={{ color: 'var(--accent)', display: 'flex' }}><IconGlobe /></span>
+          <span>GeoAlert</span>
+        </Link>
+
+        {/* Desktop links */}
+        <div className="ga-nav-desktop">
+          {NAV_LINKS.map(({ href, label, Icon }) => (
+            <Link key={href} href={href} className="ga-nav-link" aria-current={isActive(href) ? 'page' : undefined}>
+              <Icon />{label}
+            </Link>
+          ))}
         </div>
 
-        {/* Classic version */}
-        <a
-          href="/classic/"
-          style={{
-            display: 'flex', alignItems: 'center', gap: 4,
-            fontSize: '0.72rem', fontWeight: 500,
-            color: 'var(--text-muted)',
-            padding: '0 8px', height: 26, borderRadius: 'var(--radius-full)',
-            border: '1px solid var(--border)', background: 'var(--surface-2)',
-            textDecoration: 'none', transition: 'all var(--transition)',
-            minHeight: 'unset', flexShrink: 0,
-            whiteSpace: 'nowrap',
-          }}
-          aria-label="View classic Earth Pulse version"
-        >
-          v1 Classic
-        </a>
+        <div className="ga-nav-end">
+          {/* Always-reachable emergency shortcut — visible on every screen size */}
+          <Link href={CRISIS.href} className="ga-nav-link ga-nav-crisis" aria-current={isActive(CRISIS.href) ? 'page' : undefined}>
+            <CRISIS.Icon />{CRISIS.label}
+          </Link>
 
-        <ThemeToggle />
-      </div>
-    </nav>
+          <div
+            className="ga-nav-hide-sm"
+            role="status"
+            title={apiOnline ? `Alert service online — ${API_BASE}` : apiOnline === false ? 'Alert service unreachable — showing cached data where possible' : 'Checking alert service…'}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 5,
+              fontSize: '0.72rem', fontWeight: 600, cursor: 'default', flexShrink: 0,
+              color: apiOnline === null ? 'var(--text-muted)' : apiOnline ? 'var(--status-online)' : 'var(--status-offline)',
+              padding: '0 9px', height: 28, borderRadius: 'var(--radius-full)',
+              background: 'var(--surface-2)', border: '1px solid var(--border)',
+            }}
+          >
+            <span aria-hidden="true" style={{
+              width: 7, height: 7, borderRadius: '50%',
+              background: apiOnline === null ? 'var(--text-subtle)' : apiOnline ? 'var(--status-online)' : 'var(--status-offline)',
+            }} />
+            <span>Service {apiLabel}</span>
+          </div>
+
+          <A11yToolbar />
+
+          <button
+            ref={menuBtnRef}
+            type="button"
+            className="ga-icon-btn ga-nav-menu-btn"
+            aria-expanded={menuOpen}
+            aria-controls="ga-mobile-menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setMenuOpen(o => !o)}
+          >
+            <IconMenu open={menuOpen} />
+          </button>
+        </div>
+      </nav>
+
+      {menuOpen && (
+        <div id="ga-mobile-menu" className="ga-mobile-menu">
+          <Link href="/" className="ga-menu-item" aria-current={pathname === '/' ? 'page' : undefined}><IconHome />Home</Link>
+          <Link href="/map" className="ga-menu-item" aria-current={isActive('/map') ? 'page' : undefined}><IconMap />Live Map</Link>
+          <Link href="/crisis" className="ga-menu-item crisis" aria-current={isActive('/crisis') ? 'page' : undefined}><IconAlert />Crisis Mode — text only</Link>
+          <Link href="/admin" className="ga-menu-item" aria-current={isActive('/admin') ? 'page' : undefined}><IconSettings />System status</Link>
+          <Link href="/privacy" className="ga-menu-item" aria-current={isActive('/privacy') ? 'page' : undefined}><IconLock />Privacy &amp; data</Link>
+          <a href="/classic/" className="ga-menu-item"><IconGlobe />Classic Earth Pulse (v1)</a>
+          <div style={{ padding: '10px 12px 0', fontSize: '0.78rem', color: 'var(--text-muted)' }} role="status">
+            Alert service: <strong>{apiLabel}</strong>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -4,7 +4,13 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <meta name="description" content="Earth Pulse – Global Natural Intelligence Platform. Real-time disaster monitoring, AI analysis, 3D globe visualization."/>
-<title>🌍 Earth Pulse – Global Natural Intelligence Platform</title>
+<title>Earth Pulse – Global Natural Intelligence Platform</title>
+<meta name="theme-color" content="#0d1117"/>
+<script>
+/* Apply saved (or OS-preferred) theme before first paint to avoid a flash */
+(function(){try{var t=localStorage.getItem('ep_theme');if(!t&&window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)t='light';
+if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>"/>
 <!-- Three.js -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -28,7 +34,7 @@
   --bg-void:#010409; --bg-deep:#0d1117; --bg-surface:#161b22;
   --bg-card:#21262d; --bg-hover:#30363d; --bg-glass:rgba(22,27,34,0.85);
   --border:#30363d; --border-bright:#484f58;
-  --text-primary:#e6edf3; --text-secondary:#8b949e; --text-muted:#6e7681;
+  --text-primary:#e6edf3; --text-secondary:#b1bac4; --text-muted:#8b949e;
   --cyan:#00d4ff; --cyan-glow:rgba(0,212,255,0.2); --cyan-dim:rgba(0,212,255,0.08);
   --green:#3fb950; --green-glow:rgba(63,185,80,0.2);
   --amber:#d29922; --amber-glow:rgba(210,153,34,0.2);
@@ -560,11 +566,78 @@ kbd{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;p
 .headline-sev{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
 .headline-text{font-size:.85rem;font-weight:600;margin-bottom:2px}
 .headline-meta{font-size:.72rem;color:var(--text-muted)}
+
+/* ===========================================================
+   ACCESSIBILITY, THEME & MOBILE LAYER (added)
+=========================================================== */
+.skip-link{position:fixed;top:8px;left:8px;z-index:100000;padding:10px 16px;border-radius:var(--radius-sm);background:var(--cyan);color:#001018;font-weight:700;transform:translateY(-250%);transition:transform .15s}
+.skip-link:focus{transform:none;text-decoration:none;outline:2px solid #fff;outline-offset:2px}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button:focus-visible,.nav-btn:focus-visible,.icon-btn:focus-visible,.chip:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;box-shadow:0 0 0 4px var(--cyan-glow)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.main-content:focus{outline:none}
+#btnFilters{display:none}
+.filters-backdrop{display:none}
+.nav-btn[aria-current="page"]{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(0,212,255,0.3)}
+.icon-btn[aria-pressed="true"]{background:var(--cyan-dim);color:var(--cyan)}
+
+/* Light theme */
+html[data-theme="light"]{
+  --bg-void:#eef1f5; --bg-deep:#ffffff; --bg-surface:#ffffff; --bg-card:#f3f5f8; --bg-hover:#e5e9ef; --bg-glass:rgba(255,255,255,0.92);
+  --border:#d0d7de; --border-bright:#9aa5b1;
+  --text-primary:#1f2328; --text-secondary:#424a53; --text-muted:#59636e;
+  --cyan:#0a62c9; --cyan-glow:rgba(10,98,201,0.2); --cyan-dim:rgba(10,98,201,0.09);
+  --green:#1a7f37; --green-glow:rgba(26,127,55,0.18); --amber:#8a5a00; --amber-glow:rgba(138,90,0,0.18);
+  --red:#c4182a; --red-glow:rgba(196,24,42,0.16); --purple:#7a3fd6; --purple-glow:rgba(122,63,214,0.16); --orange:#b45309;
+  --shadow-sm:0 1px 3px rgba(31,35,40,.12); --shadow-md:0 4px 16px rgba(31,35,40,.14); --shadow-lg:0 8px 40px rgba(31,35,40,.18);
+  color-scheme:light;
+}
+html[data-theme="light"] .topbar,html[data-theme="light"] .statusbar{background:rgba(255,255,255,0.96)}
+html[data-theme="light"] .globe-ctrl-btn::after,html[data-theme="light"] .globe-event-popup,html[data-theme="light"] .globe-briefing,html[data-theme="light"] .globe-stat-badge:hover{background:rgba(255,255,255,0.96)}
+html[data-theme="light"] .load-globe{box-shadow:0 0 40px rgba(10,98,201,.25)}
+html[data-theme="light"] #loadScreen{background:var(--bg-void)}
+html[data-theme="light"] .statusbar__alert-count{background:var(--red)}
+html:not([data-theme="light"]){color-scheme:dark}
+
+/* Motion */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .brand-globe,.icon-btn.critical-pulse,.status-dot{animation:none!important}
+}
+
+/* Larger touch targets for touch devices */
+@media (pointer:coarse){
+  .icon-btn{width:44px;height:44px}
+  .nav-btn,.chip,.btn-primary,.btn-secondary,.link-btn{min-height:40px}
+  .globe-ctrl-btn,.map-ctrl-btn{min-width:40px;min-height:40px}
+}
+
+/* Mobile / tablet: bottom tab bar + filter drawer */
+@media (max-width:900px){
+  :root{--tabbar-h:60px}
+  .topbar{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .topbar__actions{margin-left:auto}
+  #btnFilters{display:flex}
+  .topbar__nav{position:fixed;left:0;right:0;bottom:0;top:auto;height:var(--tabbar-h);z-index:1001;background:var(--bg-surface);border-top:1px solid var(--border);padding:4px 6px calc(4px + env(safe-area-inset-bottom));gap:2px;overflow-x:auto;scroll-snap-type:x proximity;flex:none;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+  .topbar__nav .nav-btn{flex-direction:column;justify-content:center;gap:3px;min-width:68px;padding:4px 8px;font-size:.68rem;scroll-snap-align:center;border:1px solid transparent}
+  .topbar__nav .nav-btn i{font-size:1rem}
+  .app-shell{height:calc(100vh - var(--topbar-h) - var(--statusbar-h) - var(--tabbar-h));height:calc(100dvh - var(--topbar-h) - var(--statusbar-h) - var(--tabbar-h))}
+  .sidebar{display:flex!important;position:fixed;top:calc(var(--topbar-h) + var(--statusbar-h));bottom:var(--tabbar-h);left:0;width:min(320px,88vw);min-width:0;z-index:1100;transform:translateX(-105%);box-shadow:var(--shadow-lg);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+  .sidebar.open{transform:none;visibility:visible;transition:transform .25s ease}
+  .filters-backdrop{position:fixed;inset:calc(var(--topbar-h) + var(--statusbar-h)) 0 var(--tabbar-h) 0;z-index:1090;background:rgba(0,0,0,.5)}
+  .filters-backdrop.show{display:block}
+  .statusbar{font-size:.68rem;gap:8px;overflow:hidden;white-space:nowrap}
+  .brand-name{font-size:.9rem}
+}
+@media (max-width:1200px){ #btnAIPanel{display:none} } /* the AI panel itself is hidden at this width */
+@media (max-width:480px){ .brand-name{display:none} }
+@media (max-width:420px){ .brand-version,.statusbar__ai{display:none} .topbar{gap:6px;padding:0 8px} }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 <!-- LOADING SCREEN -->
-<div id="loadScreen">
+<div id="loadScreen" role="status" aria-live="polite">
   <div class="load-globe"></div>
   <div class="load-title">EARTH PULSE</div>
   <div class="load-sub">Global Natural Intelligence Platform v4.0</div>
@@ -573,35 +646,36 @@ kbd{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;p
 </div>
 
 <!-- TOPBAR -->
-<header class="topbar" role="banner">
+<header class="topbar">
   <a class="topbar__brand" href="#" aria-label="Earth Pulse Home">
     <span class="brand-globe" aria-hidden="true">🌍</span>
     <span class="brand-name">EARTH PULSE</span>
     <span class="brand-version">v4.0</span>
   </a>
-  <nav class="topbar__nav" role="navigation" aria-label="Main navigation">
-    <button class="nav-btn" data-view="dashboard" aria-label="Dashboard"><i class="fa fa-house" aria-hidden="true"></i> Home</button>
-    <button class="nav-btn active" data-view="globe" aria-label="3D Globe"><i class="fa fa-globe" aria-hidden="true"></i> 3D Globe</button>
-    <button class="nav-btn" data-view="map" aria-label="Map view"><i class="fa fa-map" aria-hidden="true"></i> Map</button>
-    <button class="nav-btn" data-view="analytics" aria-label="Analytics"><i class="fa fa-chart-line" aria-hidden="true"></i> Analytics</button>
-    <button class="nav-btn" data-view="alerts" aria-label="Alerts"><i class="fa fa-bell" aria-hidden="true"></i> Alerts <span id="alertNavBadge" class="badge" style="background:rgba(248,81,73,.2);color:var(--red);display:none;margin-left:2px"></span></button>
-    <button class="nav-btn" data-view="briefing" aria-label="Briefing"><i class="fa fa-newspaper" aria-hidden="true"></i> Briefing</button>
-    <button class="nav-btn" data-view="weather" aria-label="Weather"><i class="fa fa-cloud-sun" aria-hidden="true"></i> Weather</button>
-    <button class="nav-btn" data-view="climate" aria-label="Climate"><i class="fa fa-temperature-half" aria-hidden="true"></i> Climate</button>
-    <button class="nav-btn" data-view="geography" aria-label="Geography"><i class="fa fa-earth-americas" aria-hidden="true"></i> Geography</button>
-    <button class="nav-btn" data-view="spaceweather" aria-label="Space Weather"><i class="fa fa-sun" aria-hidden="true"></i> Space</button>
-    <button class="nav-btn" data-view="list" aria-label="Events list"><i class="fa fa-list" aria-hidden="true"></i> Events</button>
-    <button class="nav-btn" data-view="timeline" aria-label="Timeline"><i class="fa fa-timeline" aria-hidden="true"></i> Timeline</button>
-    <button class="nav-btn" data-view="nearme" aria-label="Near me"><i class="fa fa-location-dot" aria-hidden="true"></i> Near Me</button>
-    <button class="nav-btn" data-view="learn" aria-label="Learn"><i class="fa fa-graduation-cap" aria-hidden="true"></i> Learn</button>
-    <button class="nav-btn" data-view="stats" aria-label="Statistics"><i class="fa fa-chart-bar" aria-hidden="true"></i> Stats</button>
+  <nav class="topbar__nav" aria-label="Main navigation">
+    <button class="nav-btn" data-view="dashboard"><i class="fa fa-house" aria-hidden="true"></i> Home</button>
+    <button class="nav-btn active" data-view="globe"><i class="fa fa-globe" aria-hidden="true"></i> 3D Globe</button>
+    <button class="nav-btn" data-view="map"><i class="fa fa-map" aria-hidden="true"></i> Map</button>
+    <button class="nav-btn" data-view="analytics"><i class="fa fa-chart-line" aria-hidden="true"></i> Analytics</button>
+    <button class="nav-btn" data-view="alerts"><i class="fa fa-bell" aria-hidden="true"></i> Alerts <span id="alertNavBadge" class="badge" style="background:rgba(248,81,73,.2);color:var(--red);display:none;margin-left:2px"></span></button>
+    <button class="nav-btn" data-view="briefing"><i class="fa fa-newspaper" aria-hidden="true"></i> Briefing</button>
+    <button class="nav-btn" data-view="weather"><i class="fa fa-cloud-sun" aria-hidden="true"></i> Weather</button>
+    <button class="nav-btn" data-view="climate"><i class="fa fa-temperature-half" aria-hidden="true"></i> Climate</button>
+    <button class="nav-btn" data-view="geography"><i class="fa fa-earth-americas" aria-hidden="true"></i> Geography</button>
+    <button class="nav-btn" data-view="spaceweather"><i class="fa fa-sun" aria-hidden="true"></i> Space</button>
+    <button class="nav-btn" data-view="list"><i class="fa fa-list" aria-hidden="true"></i> Events</button>
+    <button class="nav-btn" data-view="timeline"><i class="fa fa-timeline" aria-hidden="true"></i> Timeline</button>
+    <button class="nav-btn" data-view="nearme"><i class="fa fa-location-dot" aria-hidden="true"></i> Near Me</button>
+    <button class="nav-btn" data-view="learn"><i class="fa fa-graduation-cap" aria-hidden="true"></i> Learn</button>
+    <button class="nav-btn" data-view="stats"><i class="fa fa-chart-bar" aria-hidden="true"></i> Stats</button>
   </nav>
   <div class="topbar__actions">
+    <button id="btnFilters" class="icon-btn" title="Filters" aria-label="Filters" aria-expanded="false" aria-controls="sidebar"><i class="fa fa-sliders" aria-hidden="true"></i></button>
     <button id="btnEmergency" class="icon-btn critical-pulse" title="Emergency Response Mode (Ctrl+E)" aria-label="Emergency Mode"><i class="fa fa-triangle-exclamation" aria-hidden="true"></i></button>
     <button id="btnRefresh" class="icon-btn" title="Refresh data" aria-label="Refresh"><i class="fa fa-rotate" aria-hidden="true"></i></button>
     <button id="btnAIPanel" class="icon-btn" title="AI Intelligence Panel" aria-label="AI Panel"><i class="fa fa-brain" aria-hidden="true"></i></button>
     <button id="btnGuide" class="icon-btn" title="User Guide" aria-label="Help"><i class="fa fa-circle-question" aria-hidden="true"></i></button>
-    <button id="btnTheme" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"><i class="fa fa-circle-half-stroke" aria-hidden="true"></i></button>
+    <button id="btnTheme" class="icon-btn" title="Switch between light and dark theme" aria-label="Toggle light or dark theme" aria-pressed="false"><i class="fa fa-circle-half-stroke" aria-hidden="true"></i></button>
   </div>
 </header>
 
@@ -618,7 +692,7 @@ kbd{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;p
 <!-- APP SHELL -->
 <div class="app-shell">
   <!-- SIDEBAR FILTERS -->
-  <aside class="sidebar" id="sidebar" role="complementary" aria-label="Filters">
+  <aside class="sidebar" id="sidebar" aria-label="Filters">
     <div class="sidebar__header">
       <span><i class="fa fa-sliders" aria-hidden="true"></i> Filters</span>
       <button id="btnClearFilters" class="link-btn" aria-label="Clear all filters">Clear</button>
@@ -690,7 +764,7 @@ kbd{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;p
   </aside>
 
   <!-- MAIN CONTENT -->
-  <main class="main-content" role="main">
+  <main class="main-content" id="mainContent" tabindex="-1">
 
     <!-- ===== VIEW: 3D GLOBE ===== -->
     <section class="view active" id="view-globe" aria-label="3D Globe">
@@ -823,7 +897,7 @@ kbd{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;p
         <div id="learnModal" class="modal" role="dialog" aria-modal="true" style="display:none">
           <div class="modal-backdrop"></div>
           <div class="modal-box">
-            <button class="modal-close" id="learnModalClose"><i class="fa fa-times"></i></button>
+            <button class="modal-close" id="learnModalClose" aria-label="Close"><i class="fa fa-times"></i></button>
             <div id="learnModalContent"></div>
           </div>
         </div>
@@ -940,6 +1014,7 @@ kbd{background:var(--bg-card);border:1px solid var(--border);border-radius:4px;p
   <div class="drawer-body" id="drawerBody"></div>
 </div>
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
+<div class="filters-backdrop" id="filtersBackdrop"></div>
 
 <!-- EMERGENCY OVERLAY -->
 <div id="emergencyOverlay" role="dialog" aria-modal="true" aria-label="Emergency Response Mode">
@@ -3926,8 +4001,13 @@ function switchView(viewId){
   document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
   const target=document.getElementById(`view-${viewId}`);
   if(target){target.classList.add('active');State.currentView=viewId;}
+  document.querySelectorAll('.nav-btn').forEach(b=>b.removeAttribute('aria-current'));
   const btn=document.querySelector(`.nav-btn[data-view="${viewId}"]`);
-  if(btn) btn.classList.add('active');
+  if(btn){
+    btn.classList.add('active'); btn.setAttribute('aria-current','page');
+    try{btn.scrollIntoView({inline:'center',block:'nearest'});}catch(e){}
+  }
+  if(typeof closeFiltersDrawer==='function') closeFiltersDrawer();
 
   // Always invalidate maps after view switch
   setTimeout(()=>{
@@ -4186,12 +4266,49 @@ const App = {
       document.getElementById('aiPanel').classList.add('collapsed');
     });
 
-    // Theme toggle
-    document.getElementById('btnTheme')?.addEventListener('click',()=>{
-      document.body.toggleAttribute('data-theme');
-      const isDark=!document.body.hasAttribute('data-theme');
-      localStorage.setItem('ep_theme',isDark?'dark':'light');
+    // Theme toggle (dark <-> light), persisted and applied on <html> before first paint
+    const themeBtn=document.getElementById('btnTheme');
+    const applyTheme=(light)=>{
+      if(light) document.documentElement.setAttribute('data-theme','light'); else document.documentElement.removeAttribute('data-theme');
+      themeBtn?.setAttribute('aria-pressed', String(light));
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', light?'#ffffff':'#0d1117');
+    };
+    applyTheme(document.documentElement.getAttribute('data-theme')==='light');
+    themeBtn?.addEventListener('click',()=>{
+      const light=document.documentElement.getAttribute('data-theme')!=='light';
+      applyTheme(light);
+      try{localStorage.setItem('ep_theme',light?'light':'dark');}catch(e){}
     });
+
+    // Filters drawer (small screens)
+    window.closeFiltersDrawer=function(){
+      document.getElementById('sidebar')?.classList.remove('open');
+      document.getElementById('filtersBackdrop')?.classList.remove('show');
+      document.getElementById('btnFilters')?.setAttribute('aria-expanded','false');
+    };
+    document.getElementById('btnFilters')?.addEventListener('click',()=>{
+      const sb=document.getElementById('sidebar');
+      const open=!sb.classList.contains('open');
+      sb.classList.toggle('open',open);
+      document.getElementById('filtersBackdrop')?.classList.toggle('show',open);
+      document.getElementById('btnFilters').setAttribute('aria-expanded',String(open));
+      if(open) document.getElementById('searchInput')?.focus();
+    });
+    document.getElementById('filtersBackdrop')?.addEventListener('click',()=>window.closeFiltersDrawer());
+    document.getElementById('btnApply')?.addEventListener('click',()=>window.closeFiltersDrawer());
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.getElementById('sidebar')?.classList.contains('open')){window.closeFiltersDrawer();document.getElementById('btnFilters')?.focus();} });
+
+    // Give icon-only controls an accessible name (from their tooltip/title) — also for ones rendered later
+    const nameIconButtons=(root)=>{
+      (root||document).querySelectorAll('button:not([aria-label]),a[role="button"]:not([aria-label])').forEach(b=>{
+        if(b.textContent.trim()==='' ){
+          const n=b.getAttribute('data-tooltip')||b.getAttribute('title');
+          if(n) b.setAttribute('aria-label',n);
+        }
+      });
+    };
+    nameIconButtons();
+    let nibT; new MutationObserver(()=>{clearTimeout(nibT);nibT=setTimeout(()=>nameIconButtons(),300);}).observe(document.body,{childList:true,subtree:true});
 
     // Drawer close
     document.getElementById('drawerClose')?.addEventListener('click',()=>UIManager.closeDrawer());

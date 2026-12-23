@@ -208,7 +208,7 @@ export interface ErrorResponse {
 
 export interface AccessibilityPreferences {
   highContrast: boolean;
-  textScale: 100 | 150 | 200 | 300 | 400;
+  textScale: 100 | 125 | 150 | 200;
   screenReaderOptimized: boolean;
   reducedMotion: boolean;
 }

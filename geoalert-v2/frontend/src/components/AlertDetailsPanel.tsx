@@ -1,59 +1,92 @@
 'use client';
 
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { Alert, Severity } from '@/types';
 import { calculateFreshness } from '@/types';
+import { timeAgo } from '@/lib/api';
 
 interface AlertDetailsPanelProps {
   alert: Alert | null;
   onClose: () => void;
   offlineMode?: boolean;
+  /** @deprecated focus is now restored to whichever element opened the panel */
   triggerRef?: React.RefObject<HTMLElement | null>;
 }
 
-const SEV: Record<Severity, { bg: string; border: string; text: string }> = {
-  extreme: { bg: '#fef2f2', border: '#dc2626', text: '#7f1d1d' },
-  severe:  { bg: '#fff7ed', border: '#ea580c', text: '#7c2d12' },
-  moderate:{ bg: '#fefce8', border: '#ca8a04', text: '#713f12' },
-  minor:   { bg: '#f0fdf4', border: '#16a34a', text: '#14532d' },
+const SEV_LABEL: Record<Severity, string> = {
+  extreme: 'Extreme', severe: 'Severe', moderate: 'Moderate', minor: 'Minor',
 };
 
-const FRESH: Record<string, { label: string; symbol: string; color: string; bg: string }> = {
-  fresh:  { label: 'Current', symbol: '✓', color: '#15803d', bg: '#f0fdf4' },
-  aging:  { label: 'Aging',   symbol: '⚠',  color: '#b45309', bg: '#fffbeb' },
-  stale:  { label: 'Stale',   symbol: '✕', color: '#b91c1c', bg: '#fef2f2' },
+const FRESH: Record<string, { label: string; symbol: string; color: string; hint: string }> = {
+  fresh: { label: 'Current', symbol: '✓', color: 'var(--fresh-color)', hint: 'Issued within the last hour' },
+  aging: { label: 'Aging',   symbol: '!', color: 'var(--aging-color)', hint: 'Issued 1–2 hours ago — check the source for updates' },
+  stale: { label: 'Stale',   symbol: '✕', color: 'var(--stale-color)', hint: 'Issued over 2 hours ago — information may be outdated' },
 };
 
 function fmt(iso: string) {
   const d = new Date(iso);
-  return `${d.toUTCString()} (${d.toLocaleString()})`;
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function AlertDetailsPanel({ alert, onClose, offlineMode = false, triggerRef }: AlertDetailsPanelProps) {
+export function AlertDetailsPanel({ alert, onClose, offlineMode = false }: AlertDetailsPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const [copied, setCopied] = useState(false);
+  const alertId = alert?.id;
 
-  useEffect(() => { if (alert) closeRef.current?.focus(); }, [alert]);
+  // Remember what had focus (the alert card / map) and put it back on close.
+  useEffect(() => {
+    openerRef.current = document.activeElement as HTMLElement | null;
+    return () => { openerRef.current?.focus?.(); };
+  }, []);
+
+  useEffect(() => { if (alertId) closeRef.current?.focus(); }, [alertId]);
+
+  // Lock background scroll while the dialog is open.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
 
   const handleKey = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') { onClose(); triggerRef?.current?.focus(); return; }
+    if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
     if (e.key !== 'Tab' || !panelRef.current) return;
     const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-      'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
+      'button:not([disabled]),[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'
     );
     const first = focusable[0], last = focusable[focusable.length - 1];
     if (e.shiftKey) { if (document.activeElement === first) { e.preventDefault(); last?.focus(); } }
     else { if (document.activeElement === last) { e.preventDefault(); first?.focus(); } }
-  }, [onClose, triggerRef]);
+  }, [onClose]);
 
   if (!alert) return null;
-  const c = SEV[alert.severity];
   const fs = calculateFreshness(alert.effective);
   const fd = FRESH[fs];
-  const ageMin = Math.round((Date.now() - new Date(alert.effective).getTime()) / 60000);
+  const sevVar = `var(--sev-${alert.severity})`;
+  const isOfficial = alert.source?.classification === 'official';
+  const verification = alert.metadata?.verificationLevel;
+
+  const shareText = [
+    `${SEV_LABEL[alert.severity]} — ${alert.event}`,
+    alert.areas?.length ? `Areas: ${alert.areas.join(', ')}` : '',
+    alert.instruction ? `What to do: ${alert.instruction}` : '',
+    `Expires: ${fmt(alert.expires)}`,
+  ].filter(Boolean).join('\n');
+
+  const handleShare = async () => {
+    try {
+      if (navigator.share) { await navigator.share({ title: alert.event, text: shareText }); return; }
+      await navigator.clipboard.writeText(shareText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch { /* user cancelled */ }
+  };
 
   const handleDownload = () => {
-    const b = new Blob([JSON.stringify(alert, null, 2)], { type: 'application/json' });
+    const b = new Blob([JSON.stringify(alert, null, 2)], { type: 'application/geo+json' });
     const u = URL.createObjectURL(b);
     const a = document.createElement('a'); a.href = u;
     a.download = `alert-${alert.id}.geojson`; a.click();
@@ -62,75 +95,118 @@ export function AlertDetailsPanel({ alert, onClose, offlineMode = false, trigger
 
   return (
     <>
-      <div style={{ position:'fixed',inset:0,background:'rgba(0,0,0,.4)',zIndex:40 }}
-           aria-hidden='true' onClick={onClose} />
-      <div ref={panelRef} role='dialog' aria-modal='true'
-           aria-labelledby='adp-headline' onKeyDown={handleKey}
-           style={{ position:'fixed',top:0,right:0,bottom:0,width:'100%',maxWidth:'480px',
-                    background:'#fff',boxShadow:'-4px 0 24px rgba(0,0,0,.15)',
-                    zIndex:50,overflowY:'auto',display:'flex',flexDirection:'column' }}>
-        <div style={{ padding:'16px 20px',borderBottom:`4px solid ${c.border}`,
-                      background:c.bg,flexShrink:0 }}>
-          <div style={{ display:'flex',justifyContent:'space-between',alignItems:'flex-start' }}>
-            <div>
-              <span aria-label={`Severity: ${alert.severity}`}
-                    style={{ display:'inline-block',padding:'2px 10px',borderRadius:'12px',
-                             background:c.border,color:'#fff',fontSize:'0.75rem',fontWeight:700,
-                             textTransform:'uppercase',marginBottom:'6px' }}>
-                {alert.severity}
+      <div className="ga-panel-backdrop" aria-hidden="true" onClick={onClose} />
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="adp-headline" onKeyDown={handleKey} className="ga-panel">
+        {/* Header */}
+        <div style={{ padding: '16px 20px', borderBottom: `4px solid ${sevVar}`, background: `var(--sev-${alert.severity}-bg)`, flexShrink: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <span className={`ga-badge ga-badge-${alert.severity}`} style={{ border: `1px solid ${sevVar}` }}>
+                <span className="sr-only">Severity: </span>{SEV_LABEL[alert.severity]}
               </span>
-              <span aria-label={fd.label === 'Stale' ? 'Status: Stale - information may be outdated' : `Status: ${fd.label}`}
-                    style={{ display:'inline-flex',alignItems:'center',gap:'4px',marginLeft:'8px',
-                             padding:'2px 8px',borderRadius:'12px',fontSize:'0.75rem',fontWeight:600,
-                             color:fd.color,background:fd.bg,border:`1px solid ${fd.color}` }}>
-                <span aria-hidden='true'>{fd.symbol}</span>
-                {fd.label}
-                {ageMin > 0 && <span style={{ fontWeight:400,opacity:0.8 }}>
-                  {ageMin < 60 ? ` - ${ageMin}min ago` : ` - ${Math.floor(ageMin/60)}h ago`}</span>}
+              <span title={fd.hint} style={{
+                display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 10px',
+                borderRadius: 'var(--radius-full)', fontSize: '0.72rem', fontWeight: 700,
+                color: fd.color, border: `1px solid ${fd.color}`, background: 'var(--surface-1)',
+              }}>
+                <span aria-hidden="true">{fd.symbol}</span>
+                <span className="sr-only">Freshness: </span>{fd.label} · {timeAgo(alert.effective)}
               </span>
             </div>
-            <button ref={closeRef} onClick={onClose} aria-label='Close alert details'
-                    style={{ background:'none',border:'none',cursor:'pointer',padding:'4px',
-                             borderRadius:'4px',fontSize:'1.25rem',color:'#6b7280' }}>
-              &times;
+            <button ref={closeRef} onClick={onClose} aria-label="Close alert details" className="ga-icon-btn" style={{ flexShrink: 0, background: 'var(--surface-1)' }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
           </div>
-          <h2 id='adp-headline' style={{ fontSize:'1.1rem',fontWeight:700,color:c.text,marginTop:'4px' }}>
+          <h2 id="adp-headline" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 12, lineHeight: 1.25 }}>
             {alert.event}
           </h2>
         </div>
-        <div style={{ padding:'20px',flex:1 }}>
-          {offlineMode && <p role='status' style={{ fontSize:'0.8rem',color:'#b45309',marginBottom:'12px',padding:'6px 10px',background:'#fffbeb',borderRadius:'4px' }}>Offline - this data may be outdated</p>}
-          <p style={{ fontSize:'0.9rem',color:'#374151',marginBottom:'16px' }}>{alert.headline}</p>
+
+        {/* Body */}
+        <div style={{ padding: 20, flex: 1, overflowY: 'auto' }}>
+          {offlineMode && (
+            <p role="status" style={{ fontSize: '0.82rem', color: 'var(--sev-moderate-text)', marginBottom: 14, padding: '8px 12px', background: 'var(--sev-moderate-bg)', border: '1px solid var(--sev-moderate)', borderRadius: 'var(--radius-sm)' }}>
+              Offline — this data may be outdated.
+            </p>
+          )}
+          {fs === 'stale' && (
+            <p role="note" style={{ fontSize: '0.82rem', color: 'var(--stale-color)', marginBottom: 14, padding: '8px 12px', background: 'var(--stale-bg)', border: '1px solid var(--stale-color)', borderRadius: 'var(--radius-sm)' }}>
+              This alert was issued over 2 hours ago. Check the official source for the latest status.
+            </p>
+          )}
+
+          <p style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', marginBottom: 18, lineHeight: 1.6 }}>{alert.headline}</p>
+
           {alert.instruction && (
-            <section aria-label='What to do' style={{ marginBottom:'16px',padding:'12px',background:'#eff6ff',borderRadius:'6px',borderLeft:'4px solid #1d4ed8' }}>
-              <h3 style={{ fontSize:'0.8rem',textTransform:'uppercase',color:'#1d4ed8',marginBottom:'6px' }}>What to do</h3>
-              <p style={{ fontSize:'0.9rem',fontWeight:500 }}>{alert.instruction}</p>
+            <section aria-labelledby="adp-todo" style={{ marginBottom: 20, padding: '14px 16px', background: 'var(--accent-subtle)', borderRadius: 'var(--radius-sm)', borderLeft: '4px solid var(--accent)' }}>
+              <h3 id="adp-todo" className="ga-panel-section-title" style={{ color: 'var(--accent-text)' }}>What to do</h3>
+              <p style={{ fontSize: '0.95rem', fontWeight: 500, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{alert.instruction}</p>
             </section>
           )}
-          {alert.areas.length > 0 && (
-            <section aria-label='Affected areas' style={{ marginBottom:'16px' }}>
-              <h3 style={{ fontSize:'0.8rem',textTransform:'uppercase',color:'#6b7280',marginBottom:'6px' }}>Affected Areas</h3>
-              <ul style={{ listStyle:'none',padding:0 }}>
-                {alert.areas.map((area, i) => <li key={i} style={{ fontSize:'0.9rem',color:'#374151',padding:'2px 0' }}>{area}</li>)}
+
+          {alert.description && alert.description !== alert.headline && (
+            <section aria-labelledby="adp-desc" style={{ marginBottom: 20 }}>
+              <h3 id="adp-desc" className="ga-panel-section-title">Details</h3>
+              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.65, whiteSpace: 'pre-line' }}>{alert.description}</p>
+            </section>
+          )}
+
+          {alert.areas?.length > 0 && (
+            <section aria-labelledby="adp-areas" style={{ marginBottom: 20 }}>
+              <h3 id="adp-areas" className="ga-panel-section-title">Affected areas</h3>
+              <ul style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {alert.areas.map((area, i) => (
+                  <li key={i} style={{ fontSize: '0.82rem', padding: '3px 10px', borderRadius: 'var(--radius-full)', background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>{area}</li>
+                ))}
               </ul>
             </section>
           )}
-          <section aria-label='Timing' style={{ marginBottom:'16px' }}>
-            <h3 style={{ fontSize:'0.8rem',textTransform:'uppercase',color:'#6b7280',marginBottom:'6px' }}>Timing</h3>
-            <dl style={{ fontSize:'0.85rem',display:'grid',gridTemplateColumns:'auto 1fr',gap:'4px 12px' }}>
-              <dt style={{ fontWeight:600 }}>Issued:</dt>
+
+          <section aria-labelledby="adp-time" style={{ marginBottom: 20 }}>
+            <h3 id="adp-time" className="ga-panel-section-title">Timing</h3>
+            <dl style={{ fontSize: '0.88rem', display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px' }}>
+              <dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Issued</dt>
               <dd><time dateTime={alert.effective}>{fmt(alert.effective)}</time></dd>
-              <dt style={{ fontWeight:600 }}>Expires:</dt>
+              <dt style={{ fontWeight: 600, color: 'var(--text-muted)' }}>Expires</dt>
               <dd><time dateTime={alert.expires}>{fmt(alert.expires)}</time></dd>
             </dl>
           </section>
+
+          {alert.source && (
+            <section aria-labelledby="adp-source">
+              <h3 id="adp-source" className="ga-panel-section-title">Source</h3>
+              <div style={{ fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong>{alert.source.displayName}</strong>
+                  <span style={{
+                    fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--radius-full)',
+                    background: isOfficial ? 'var(--sev-minor-bg)' : 'var(--surface-2)',
+                    color: isOfficial ? 'var(--sev-minor-text)' : 'var(--text-muted)',
+                    border: `1px solid ${isOfficial ? 'var(--sev-minor)' : 'var(--border)'}`,
+                  }}>
+                    {isOfficial ? '✓ Official source' : 'Community source — unverified'}
+                  </span>
+                  {verification && verification !== 'verified' && (
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>({verification})</span>
+                  )}
+                </div>
+                {alert.source.url && /^https?:\/\//.test(alert.source.url) && (
+                  <a href={alert.source.url} target="_blank" rel="noopener noreferrer" style={{ wordBreak: 'break-all' }}>
+                    Open original source<span className="sr-only"> (opens in a new tab)</span> ↗
+                  </a>
+                )}
+              </div>
+            </section>
+          )}
         </div>
-        <div style={{ padding:'12px 20px',borderTop:'1px solid #e5e7eb',display:'flex',gap:'8px',flexShrink:0,background:'#f9fafb' }}>
-          <button onClick={handleDownload} aria-label='Download alert as GeoJSON'
-                  style={{ flex:1,padding:'8px',borderRadius:'6px',border:'1px solid #d1d5db',background:'#fff',cursor:'pointer',fontSize:'0.9rem' }}>Download</button>
-          <button onClick={onClose} aria-label='Dismiss alert details'
-                  style={{ flex:1,padding:'8px',borderRadius:'6px',background:'#1d4ed8',color:'#fff',border:'none',cursor:'pointer',fontSize:'0.9rem',fontWeight:600 }}>Dismiss</button>
+
+        {/* Footer actions */}
+        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, flexShrink: 0, background: 'var(--surface-2)' }}>
+          <button onClick={handleShare} className="ga-btn ga-btn-soft" style={{ flex: 1 }} aria-live="polite">
+            {copied ? '✓ Copied' : 'Share'}
+          </button>
+          <button onClick={handleDownload} className="ga-btn ga-btn-ghost" style={{ flex: 1 }} aria-label="Download alert as GeoJSON">Download</button>
+          <button onClick={onClose} className="ga-btn ga-btn-primary" style={{ flex: 1 }}>Close</button>
         </div>
       </div>
     </>

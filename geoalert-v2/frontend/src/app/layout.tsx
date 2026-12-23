@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
@@ -14,24 +15,51 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f5f6fa' },
-    { media: '(prefers-color-scheme: dark)',  color: '#0d1117' },
+    { media: '(prefers-color-scheme: light)', color: '#f8f9fc' },
+    { media: '(prefers-color-scheme: dark)',  color: '#090d16' },
   ],
 };
 
-// Blocking script — runs before React, prevents theme flash
-const themeScript = `
+// Blocking script — runs before first paint so theme + accessibility preferences never flash.
+const bootScript = `
   (function() {
+    var h = document.documentElement;
     try {
       var stored = localStorage.getItem('ga-theme');
       var dark = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    } catch(e) {
-      document.documentElement.setAttribute('data-theme', 'dark');
-    }
+      h.setAttribute('data-theme', dark ? 'dark' : 'light');
+    } catch (e) { h.setAttribute('data-theme', 'dark'); }
+    try {
+      var p = JSON.parse(localStorage.getItem('geoalert-a11y-prefs') || '{}');
+      if ([100,125,150,200].indexOf(p.textScale) > -1) h.style.setProperty('--text-scale', String(p.textScale / 100));
+      if (p.highContrast) h.setAttribute('data-contrast', 'high');
+      if (p.reducedMotion) h.setAttribute('data-motion', 'reduce');
+    } catch (e) {}
   })();
 `;
+
+function SiteFooter() {
+  return (
+    <footer className="ga-footer-site" style={{ borderTop: '1px solid var(--border)', background: 'var(--surface-1)' }}>
+      <div className="ga-container" style={{
+        padding: '20px 24px', display: 'flex', justifyContent: 'space-between',
+        alignItems: 'center', flexWrap: 'wrap', gap: 12,
+        fontSize: '0.8rem', color: 'var(--text-muted)',
+      }}>
+        <span>GeoAlert · Safety-first emergency alerts. In immediate danger, call your local emergency number.</span>
+        <nav aria-label="Footer" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Link href="/map" style={{ color: 'var(--text-muted)' }}>Live Map</Link>
+          <Link href="/crisis" style={{ color: 'var(--text-muted)' }}>Crisis Mode</Link>
+          <Link href="/privacy" style={{ color: 'var(--text-muted)' }}>Privacy</Link>
+          <a href="/classic/" style={{ color: 'var(--text-muted)' }}>Classic (v1)</a>
+        </nav>
+      </div>
+    </footer>
+  );
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -42,17 +70,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
       <head>
-        {/* Blocking theme script prevents flash */}
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
       <body>
         <ThemeProvider>
+          <a href="#main-content" className="ga-skip">Skip to main content</a>
           <div id="alert-announcer" aria-live="polite" aria-atomic={false}
                aria-relevant="additions text" className="sr-only" />
           <AppNav />
-          <main id="main-content">
+          <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
             {children}
           </main>
+          <SiteFooter />
         </ThemeProvider>
       </body>
     </html>
