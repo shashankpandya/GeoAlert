@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     CORS_ORIGINS: List[str] = ['http://localhost:3000']
     NEON_MODE: bool = False
 
+    # Keep the NWS and NDMA Sachet feeds fresh from inside the API process (no Celery beat needed).
+    AUTO_SYNC_FEEDS: bool = False
+    FEED_SYNC_INTERVAL_SECONDS: int = 300
+
     @property
     def redis_is_tls(self) -> bool:
         return self.REDIS_URL.startswith('rediss://')

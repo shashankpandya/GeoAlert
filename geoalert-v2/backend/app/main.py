@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
@@ -18,7 +20,20 @@ from app.middleware.error_handler import (
     unhandled_exception_handler,
 )
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task = None
+    if settings.AUTO_SYNC_FEEDS:
+        task = asyncio.create_task(feeds_router.feed_sync_loop(settings.FEED_SYNC_INTERVAL_SECONDS))
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="GeoAlert API",
     version="2.0.0",
     description=(

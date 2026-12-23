@@ -37,7 +37,7 @@ export default function Home() {
         <div className="ga-container h-cols">
           <div>
             <h2 id="india-h" className="h-h2">In and around India</h2>
-            <p className="h-sub">Earthquakes from the USGS and open events from NASA over the past week, newest first.</p>
+            <p className="h-sub">Official warnings from NDMA Sachet first, then earthquakes from the USGS and open events from NASA.</p>
           </div>
           <div><IndiaNow /></div>
         </div>

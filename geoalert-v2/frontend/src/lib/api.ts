@@ -31,6 +31,9 @@ export async function fetchAlerts(max = 1000, timeoutMs = 12000): Promise<Alert[
 
 /** Human-friendly relative time: "just now", "12 min ago", "3 h ago", "2 d ago". */
 export function timeAgo(iso: string, now = Date.now()): string {
+  // Some warnings are issued ahead of time (e.g. fog warnings for tomorrow).
+  const ahead = Math.round((new Date(iso).getTime() - now) / 60000);
+  if (ahead > 5) return ahead < 60 ? `starts in ${ahead} min` : ahead < 48 * 60 ? `starts in ${Math.floor(ahead / 60)} h` : `starts in ${Math.floor(ahead / 1440)} d`;
   const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
   if (mins < 1) return 'just now';
   if (mins < 60) return `${mins} min ago`;

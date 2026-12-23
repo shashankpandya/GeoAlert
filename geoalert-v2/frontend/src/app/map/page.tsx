@@ -71,12 +71,12 @@ export default function MapPage() {
   const [worldState, setWorldState] = useState<'loading' | 'ok' | 'error'>('loading');
   // India first: that is where most of our users are. "World" shows everything, "United States" the NWS warnings.
   const [region, setRegion] = useState<'india' | 'world' | 'us'>('india');
-  const layer: 'alerts' | 'world' | 'both' = region === 'us' ? 'alerts' : region === 'world' ? 'both' : 'world';
+  const layer = (region === 'us' ? 'alerts' : 'both') as 'alerts' | 'world' | 'both'; // 'world' (events only) is no longer a user choice // India and World both combine official alerts with NASA/USGS events; India is then cut to its region
   const [replay, setReplay] = useState<{ start: number; end: number; t: number; playing: boolean } | null>(null);
   const [selectedId, setSelectedId] = useState<string | undefined>();
   const [severityFilter, setSeverityFilter] = useState<Severity | 'all'>('all');
   const [usLoading, setLoading] = useState(true);
-  const loading = region === 'us' ? usLoading : worldState === 'loading'; // India/World views must not wait on the US alert service
+  const loading = region === 'us' ? usLoading : usLoading && worldState === 'loading'; // India/World views must not wait on the US alert service
   const [refreshing, setRefreshing] = useState(false);
   const [lastFetch, setLastFetch] = useState<Date | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -262,9 +262,8 @@ export default function MapPage() {
             </div>
             {region === 'india' && (
               <p style={{ fontSize:'0.78rem', color:'var(--text-secondary)', marginBottom:10, lineHeight:1.55 }}>
-                Earthquakes (USGS) and natural events (NASA) in and around India. India’s official weather warnings are not connected yet — for those, see{' '}
-                <a href="https://mausam.imd.gov.in/" target="_blank" rel="noopener noreferrer">IMD<span className="sr-only"> (opens in a new tab)</span></a> and{' '}
-                <a href="https://sachet.ndma.gov.in/" target="_blank" rel="noopener noreferrer">NDMA Sachet<span className="sr-only"> (opens in a new tab)</span></a>.
+                Official warnings from NDMA Sachet (IMD and state disaster authorities), plus earthquakes (USGS) and natural events (NASA) in and around India.
+                {usAlerts.length === 0 && !usLoading && <> Official warnings could not be loaded right now — see <a href="https://sachet.ndma.gov.in/" target="_blank" rel="noopener noreferrer">sachet.ndma.gov.in<span className="sr-only"> (opens in a new tab)</span></a>.</>}
               </p>
             )}
             {region === 'world' && worldState === 'error' && <p style={{ fontSize:'0.78rem', color:'var(--sev-moderate-text)', marginBottom:10 }}>NASA and USGS data could not be loaded right now.</p>}
@@ -328,11 +327,11 @@ export default function MapPage() {
               <div style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'40px 16px', textAlign:'center' }}>
                 <div style={{ color:'var(--text-subtle)', marginBottom:14, opacity:.7 }}><BellIcon /></div>
                 <p style={{ fontWeight:700, marginBottom:6 }}>
-                  {q ? 'No matching alerts' : allAlerts.length === 0 ? (region !== 'us' ? (worldState === 'error' ? 'Could not load events' : region === 'india' ? 'Nothing in the region this week' : 'Nothing to show') : fetchError ? 'Could not load alerts' : 'No active alerts right now') : `No ${severityFilter} alerts`}
+                  {q ? 'No matching alerts' : allAlerts.length === 0 ? (region !== 'us' ? (worldState === 'error' ? 'Could not load events' : region === 'india' ? 'Nothing reported in the region' : 'Nothing to show') : fetchError ? 'Could not load alerts' : 'No active alerts right now') : `No ${severityFilter} alerts`}
                 </p>
                 <p style={{ fontSize:'0.82rem', color:'var(--text-muted)', lineHeight:1.6, maxWidth:260 }}>
                   {q ? 'Try a different search term.'
-                    : allAlerts.length === 0 ? (region !== 'us' ? (worldState === 'error' ? 'NASA and USGS did not respond. Check your connection and try Refresh.' : 'USGS lists no earthquakes of magnitude 2.5 or more here in the past 7 days, and NASA has no open events. Try World.') : fetchError ? 'Check your connection, then try again.' : 'Good news — nothing is currently reported by our sources. This page checks again every 2 minutes.')
+                    : allAlerts.length === 0 ? (region !== 'us' ? (worldState === 'error' ? 'NASA and USGS did not respond. Check your connection and try Refresh.' : 'There are no official warnings, USGS lists no earthquakes of magnitude 2.5 or more, and NASA has no open events here right now. Try World.') : fetchError ? 'Check your connection, then try again.' : 'Good news — nothing is currently reported by our sources. This page checks again every 2 minutes.')
                     : `There ${allAlerts.length === 1 ? 'is 1 alert' : `are ${allAlerts.length} alerts`} at other severities.`}
                 </p>
                 {(q || severityFilter !== 'all') && (
