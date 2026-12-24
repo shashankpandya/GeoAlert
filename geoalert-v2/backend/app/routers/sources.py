@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
+from app.security import require_api_key
 from app.models.models import Source
 from app.schemas.sources import (
     ClassifySourceRequest, ClassifySourceResponse, VerificationDetailsResponse,
@@ -35,7 +36,7 @@ async def get_sources(
     )
 
 
-@router.post("/classify", response_model=ClassifySourceResponse)
+@router.post("/classify", response_model=ClassifySourceResponse, dependencies=[Depends(require_api_key)])
 async def classify_source(
     request: ClassifySourceRequest,
     db: AsyncSession = Depends(get_db),

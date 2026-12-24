@@ -2,11 +2,12 @@ from __future__ import annotations
 import uuid
 import hashlib
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from app.security import require_api_key
 from pydantic import BaseModel
 import jwt as pyjwt
 
-router = APIRouter(prefix="/api/auth", tags=["auth"])
+router = APIRouter(prefix="/api/auth", tags=["auth"], dependencies=[Depends(require_api_key)])
 
 from app.config import settings
 SECRET = settings.SECRET_KEY

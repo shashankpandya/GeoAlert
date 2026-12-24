@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     API_KEY: str = 'changeme-in-production'
     SECRET_KEY: str = 'changeme-in-production-secret'
 
+    # Sent to api.weather.gov so they can reach the operator (URL or email).
+    GEOALERT_CONTACT: str = 'https://geoalert-natural-events-hub.vercel.app'
+
     # App
     ENVIRONMENT: str = 'development'
     CORS_ORIGINS: List[str] = ['http://localhost:3000']

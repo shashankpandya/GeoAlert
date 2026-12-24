@@ -40,6 +40,9 @@
   --sev-minor:         #16a34a;
   --sev-minor-bg:      #f0fdf4;
   --sev-minor-text:    #14532d;
+  --sev-unrated:       #64748b;
+  --sev-unrated-bg:    #f1f5f9;
+  --sev-unrated-text:  #334155;
 
   --status-online:  #15803d;
   --status-offline: #e11d48;
@@ -114,6 +117,9 @@
   --sev-minor:         #4ade80;
   --sev-minor-bg:      #0c2417;
   --sev-minor-text:    #86efac;
+  --sev-unrated:       #94a3b8;
+  --sev-unrated-bg:    #17222b;
+  --sev-unrated-text:  #cbd5e1;
 
   --status-online:  #4ade80;
   --fresh-color: #4ade80; --fresh-bg: #0c2417;
@@ -237,6 +243,7 @@ a:hover { color: var(--accent-hover); }
 .ga-badge-severe   { background: var(--sev-severe-bg);   color: var(--sev-severe-text); }
 .ga-badge-moderate { background: var(--sev-moderate-bg); color: var(--sev-moderate-text); }
 .ga-badge-minor    { background: var(--sev-minor-bg);    color: var(--sev-minor-text); }
+.ga-badge-unrated  { background: var(--sev-unrated-bg);  color: var(--sev-unrated-text); }
 
 /* ── Nav ───────────────────────────────────────────── */
 .ga-nav {
@@ -266,6 +273,7 @@ a:hover { color: var(--accent-hover); }
 .sev-border-severe   { border-left: 3px solid var(--sev-severe) !important; }
 .sev-border-moderate { border-left: 3px solid var(--sev-moderate) !important; }
 .sev-border-minor    { border-left: 3px solid var(--sev-minor) !important; }
+.sev-border-unrated  { border-left: 3px solid var(--sev-unrated) !important; }
 
 /* ── Filter pills ──────────────────────────────────── */
 .ga-filter-pill {
@@ -510,7 +518,11 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .h-alert { border-bottom:1px solid var(--border); }
 .h-alert a { display:grid; grid-template-columns:86px minmax(0,1.1fr) minmax(0,1.5fr) auto; gap:12px; align-items:baseline; padding:12px 4px 12px 12px; color:var(--text-primary); text-decoration:none; border-left:4px solid var(--sev-color); min-height:0; }
 .h-alert a:hover { background:var(--surface-2); }
-.h-alert.sev-extreme { --sev-color:var(--sev-extreme); } .h-alert.sev-severe { --sev-color:var(--sev-severe); } .h-alert.sev-moderate { --sev-color:var(--sev-moderate); } .h-alert.sev-minor { --sev-color:var(--sev-minor); }
+.h-alert.sev-extreme { --sev-color:var(--sev-extreme); } .h-alert.sev-severe { --sev-color:var(--sev-severe); } .h-alert.sev-moderate { --sev-color:var(--sev-moderate); } .h-alert.sev-minor { --sev-color:var(--sev-minor); } .h-alert.sev-unrated { --sev-color:var(--sev-unrated); }
+.h-alert .h-sev { text-transform:none; letter-spacing:0; }
+.h-act { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:0 4px 10px 16px; font-size:.82rem; }
+.h-act > span { margin-right:auto; }
+.h-guide { padding:0 4px 12px 16px; font-size:.9rem; line-height:1.55; } .h-guide ul { list-style:disc; margin:4px 0 6px 18px; }
 .h-sev { font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--sev-color); }
 .h-ev { font-weight:700; }
 .h-ar { color:var(--text-muted); font-size:.88rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -532,7 +544,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 }
 @media (max-width:600px) {
   .h-alert a { grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; padding:10px 4px 10px 10px; }
-  .h-sev { grid-column:1; grid-row:1; } .h-tm { grid-column:2; grid-row:1; }
+  .h-sev { grid-column:1 / -1; grid-row:1; } .h-tm { grid-column:1 / -1; white-space:normal; }
   .h-ev { grid-column:1 / -1; } .h-ar { grid-column:1 / -1; white-space:normal; }
   .h-topics, .h-prep { grid-template-columns:minmax(0,1fr); }
   .h-search > div { flex-direction:column; } .h-search .ga-btn { width:100%; }
@@ -582,3 +594,7 @@ html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-mo
 .h-sources li { border-top:1px solid var(--border); padding-top:10px; color:var(--text-secondary); line-height:1.6; font-size:.94rem; }
 .h-sources b { color:var(--text-primary); }
 @media (max-width:760px){ .h-nums { grid-template-columns:minmax(0,1fr); } }
+
+/* The emergency shortcut must stay on one line at 320px. */
+.ga-nav-crisis { white-space: nowrap; }
+@media (max-width:360px) { .ga-nav-end { gap:3px; } .ga-nav-crisis { padding-inline:8px; } }

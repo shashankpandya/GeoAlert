@@ -1,7 +1,8 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { fetchWorldEvents } from '@/lib/eonet';
+import { loadCap } from './LiveAlertPreview';
+import { isExpired } from '@/config/safety-invariants';
 
 const LABEL: Record<string, string> = {
   wildfires: 'Wildfires', severeStorms: 'Storms', volcanoes: 'Volcanoes', floods: 'Floods', seaLakeIce: 'Sea and lake ice',
@@ -16,11 +17,15 @@ export function TopicCounts() {
 
   useEffect(() => {
     let alive = true;
-    fetchWorldEvents(200, 12000).then(ev => {
+    loadCap().then(data => {
       if (!alive) return;
+      const eonet = data.feeds.find(f => f.feed === 'eonet');
+      const events = data.alerts.filter(a => a.feed === 'eonet' && !isExpired(a));
+      // An empty list from a feed that has not answered is not "no events".
+      if (!events.length && eonet?.state !== 'ok' && eonet?.state !== 'empty') { setFailed(true); return; }
       const m = new Map<string, { label: string; n: number }>();
-      ev.forEach(e => {
-        const id = e.category ?? 'other';
+      events.forEach(e => {
+        const id = e.category || 'other';
         const cur = m.get(id) ?? { label: LABEL[id] ?? id, n: 0 };
         cur.n++; m.set(id, cur);
       });

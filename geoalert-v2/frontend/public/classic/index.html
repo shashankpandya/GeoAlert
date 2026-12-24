@@ -1070,7 +1070,7 @@ html:not([data-theme="light"]){color-scheme:dark}
     <div class="help-content" id="helpContent">
       <div class="help-pane active" data-pane="overview">
         <h2 style="margin-bottom:12px">🌍 Earth Pulse v4.0</h2>
-        <p style="color:var(--text-secondary);line-height:1.7;font-size:.85rem">Earth Pulse maps open natural events from NASA EONET and the past week of earthquakes from the USGS. All data shown is real; each event names its source. Opening the page with <code>?demo</code> adds clearly-labelled simulated events for testing.</p>
+        <p style="color:var(--text-secondary);line-height:1.7;font-size:.85rem">Earth Pulse maps open natural events from NASA EONET and the past week of earthquakes from the USGS. All data shown is real; each event names its source.</p>
         <div class="help-tip-box" style="margin-top:12px"><i class="fa fa-lightbulb"></i><div><b>Quick Start:</b> The 3D Globe view is your command center. Rotate by dragging, zoom with scroll, click any marker for event details. The insights panel (top-right) shows counts and groupings of current events.</div></div>
         <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div class="help-tip-box"><i class="fa fa-globe"></i><div><b>3D Globe:</b> Three.js globe with event markers coloured by severity. Drag to rotate, scroll to zoom.</div></div>
@@ -1097,8 +1097,7 @@ html:not([data-theme="light"]){color-scheme:dark}
 /* -- CONSTANTS -- */
 const EONET_BASE = 'https://eonet.gsfc.nasa.gov/api/v3';
 const USGS_QUAKES = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson';
-/* Everything shown is real unless the page is opened with ?demo — then simulated events are added and clearly labelled. */
-const DEMO_MODE = new URLSearchParams(location.search).has('demo');
+/* Everything shown comes from NASA EONET and the USGS. Nothing is generated or simulated. */
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const CACHE_TTL = 3 * 60 * 1000;
 
@@ -1198,7 +1197,7 @@ const State = {
   cache: {}, charts: {}, maps: { main:null, nearme:null, drawer:null },
   layers: { markers:null, nearme:null },
   alerts: { locations:[], minSeverity:'all', fired:[] },
-  aiInsights: [], lastBriefing: '', simulatedEvents: [],
+  aiInsights: [], lastBriefing: '',
   globeState: { rotating:true, atmosphere:true, markers:true, night:false },
 };
 window.State = State;
@@ -1284,237 +1283,11 @@ function toast(msg, type='info', duration=3500) {
   setTimeout(() => el.remove(), duration + 400);
 }
 
-/* -- DEMO BANNER (only in ?demo) -- */
-function showDemoBanner(){
-  const b=document.createElement('div');
-  b.setAttribute('role','status');
-  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#b45309;color:#fff;padding:8px 14px;font:600 13px system-ui,sans-serif;text-align:center';
-  b.innerHTML='DEMO MODE — many events on screen are simulated and NOT real. <a href="'+location.pathname+'" style="color:#fff;text-decoration:underline">Show real data only</a>';
-  document.body.appendChild(b);
-}
-
 /* -- LOAD STATUS -- */
 function setLoadStatus(msg) {
   const el = document.getElementById('loadStatus');
   if (el) el.textContent = msg;
 }
-
-/* ---------------------------------------
-   EVENT DATA SIMULATOR
---------------------------------------- */
-class EventDataSimulator {
-  constructor() { this.idCounter = 10000; this.liveInterval = null; }
-
-  generateId() { return `EP_${++this.idCounter}`; }
-
-  randomDate(daysAgo) {
-    return new Date(Date.now() - rand(0, daysAgo * 86400000)).toISOString();
-  }
-
-  makeQuake(overrides = {}) {
-    const zone = pick(QUAKE_ZONES);
-    const mag = this._gutenbergRichter();
-    const date = overrides.date || this.randomDate(30);
-    const depth = randInt(5, 700);
-    return {
-      id: this.generateId(), title: `M${mag.toFixed(1)} Earthquake – ${zone.name}`,
-      description: `Magnitude ${mag.toFixed(1)} earthquake at depth ${depth}km along the ${zone.name} plate boundary.`,
-      closed: mag < 2.5 ? date : null, link: '#',
-      categories: [{id:'earthquakes', title:'Earthquakes'}],
-      sources: [{id:'USGS', url:'https://earthquake.usgs.gov/'}],
-      geometry: [{date, type:'Point', coordinates:[zone.lon + rand(-5,5), zone.lat + rand(-5,5)], magnitudeValue: mag, magnitudeUnit:'Mw'}],
-      _severity: mag >= 7 ? 'critical' : mag >= 5 ? 'high' : mag >= 3 ? 'moderate' : 'info',
-      _depth: depth, _simulated: true, ...overrides
-    };
-  }
-
-  _gutenbergRichter() {
-    // Realistic distribution: more small quakes, fewer large
-    const r = Math.random();
-    if (r < 0.45) return parseFloat(rand(1.5, 3.0).toFixed(1));
-    if (r < 0.75) return parseFloat(rand(3.0, 5.0).toFixed(1));
-    if (r < 0.92) return parseFloat(rand(5.0, 6.5).toFixed(1));
-    if (r < 0.98) return parseFloat(rand(6.5, 7.5).toFixed(1));
-    return parseFloat(rand(7.5, 9.1).toFixed(1));
-  }
-
-  makeHurricane(overrides = {}) {
-    const basin = pick(HURRICANE_BASINS);
-    const cat = randInt(1, 5);
-    const lat = rand(...basin.latRange);
-    const lon = rand(...basin.lonRange);
-    const names = ['Alex','Beryl','Chris','Debby','Ernesto','Florence','Gordon','Helene','Isaac','Joyce','Kirk','Leslie','Milton','Nadine','Oscar','Patty'];
-    const name = pick(names);
-    const date = overrides.date || this.randomDate(14);
-    return {
-      id: this.generateId(),
-      title: `${cat >= 3 ? 'Major Hurricane' : 'Hurricane'} ${name} – Cat ${cat} (${basin.name})`,
-      description: `Category ${cat} hurricane with maximum sustained winds of ${[74,96,111,130,157][cat-1] + randInt(0,15)} mph. Tracking through the ${basin.name}.`,
-      closed: Math.random() < 0.3 ? date : null, link: '#',
-      categories: [{id:'severeStorms', title:'Severe Storms'}],
-      sources: [{id:'NHC', url:'https://www.nhc.noaa.gov/'}],
-      geometry: [{date, type:'Point', coordinates:[lon, lat], magnitudeValue: [74,96,111,130,157][cat-1] + randInt(0,15), magnitudeUnit:'mph'}],
-      _category: cat, _severity: cat >= 4 ? 'critical' : cat >= 3 ? 'high' : 'moderate', _simulated: true, ...overrides
-    };
-  }
-
-  makeWildfire(overrides = {}) {
-    const region = pick(WILDFIRE_REGIONS);
-    const acresBurned = randInt(100, 250000);
-    const date = overrides.date || this.randomDate(21);
-    return {
-      id: this.generateId(), title: `${region.name} Wildfire`,
-      description: `Active wildfire burning approximately ${acresBurned.toLocaleString()} acres. ${Math.random() < 0.4 ? 'Containment at ' + randInt(10,85) + '%.' : 'Uncontained.'}`,
-      closed: Math.random() < 0.35 ? date : null, link: '#',
-      categories: [{id:'wildfires', title:'Wildfires'}],
-      sources: [{id:'NASA FIRMS', url:'https://firms.modaps.eosdis.nasa.gov/'}],
-      geometry: [{date, type:'Point', coordinates:[region.lon + rand(-2,2), region.lat + rand(-2,2)], magnitudeValue: acresBurned, magnitudeUnit:'acres'}],
-      _acresBurned: acresBurned, _severity: acresBurned > 50000 ? 'critical' : acresBurned > 10000 ? 'high' : 'moderate', _simulated: true, ...overrides
-    };
-  }
-
-  makeVolcano(overrides = {}) {
-    const loc = pick(VOLCANO_LOCATIONS);
-    const vei = randInt(0, 4);
-    const date = overrides.date || this.randomDate(21);
-    const alerts = ['Green','Yellow','Orange','Red'];
-    const alertLevel = alerts[Math.min(vei, 3)];
-    return {
-      id: this.generateId(), title: `Volcanic Activity – ${loc.name}`,
-      description: `VEI-${vei} eruption at ${loc.name}. Alert level: ${alertLevel}. ${vei >= 3 ? 'Ash plume reaching up to ' + randInt(5,25) + 'km altitude.' : 'Minor lava activity and volcanic gas emissions.'}`,
-      closed: Math.random() < 0.2 ? date : null, link: '#',
-      categories: [{id:'volcanoes', title:'Volcanoes'}],
-      sources: [{id:'Smithsonian GVP', url:'https://volcano.si.edu/'}],
-      geometry: [{date, type:'Point', coordinates:[loc.lon, loc.lat], magnitudeValue: vei, magnitudeUnit:'VEI'}],
-      _vei: vei, _severity: vei >= 3 ? 'critical' : vei >= 2 ? 'high' : 'moderate', _simulated: true, ...overrides
-    };
-  }
-
-  makeFlood(overrides = {}) {
-    const regions = [
-      {name:'Bangladesh – Brahmaputra River', lat:24.9,lon:89.4},
-      {name:'Mozambique – Zambezi Delta', lat:-18.3,lon:35.5},
-      {name:'Pakistan – Sindh Province', lat:26.0,lon:68.0},
-      {name:'Nigeria – Niger Delta', lat:5.3,lon:6.5},
-      {name:'India – Kerala Coast', lat:10.8,lon:76.3},
-      {name:'Germany – Rhine Valley', lat:50.9,lon:6.9},
-      {name:'China – Yangtze River', lat:30.5,lon:114.3},
-      {name:'USA – Mississippi Basin', lat:36.1,lon:-91.2},
-    ];
-    const region = pick(regions);
-    const date = overrides.date || this.randomDate(21);
-    return {
-      id: this.generateId(), title: `Flooding – ${region.name}`,
-      description: `Severe flooding impacting communities in ${region.name.split('–')[0].trim()}. River levels above flood stage.`,
-      closed: Math.random() < 0.3 ? date : null, link: '#',
-      categories: [{id:'floods', title:'Floods'}],
-      sources: [{id:'Dartmouth Flood Observatory', url:'https://floodobservatory.colorado.edu/'}],
-      geometry: [{date, type:'Point', coordinates:[region.lon, region.lat], magnitudeValue: null, magnitudeUnit:null}],
-      _severity: 'moderate', _simulated: true, ...overrides
-    };
-  }
-
-  makeTsunami(linkedQuake = null) {
-    const lat = linkedQuake ? linkedQuake.geometry[0].coordinates[1] + rand(-2,2) : rand(-30,30);
-    const lon = linkedQuake ? linkedQuake.geometry[0].coordinates[0] + rand(-2,2) : rand(-180,180);
-    const date = linkedQuake ? new Date(new Date(getEventLatestDate(linkedQuake)).getTime() + randInt(120000,300000)).toISOString() : this.randomDate(14);
-    return {
-      id: this.generateId(), title: `Tsunami Warning – Pacific Coast`,
-      description: `DART buoy sea-level anomaly detected. Tsunami warning issued for coastal areas. Estimated wave arrival: ${randInt(20,90)} minutes.`,
-      closed: Math.random() < 0.5 ? date : null, link: '#',
-      categories: [{id:'tsunami', title:'Tsunami'}],
-      sources: [{id:'PTWC', url:'https://ptwc.weather.gov/'}],
-      geometry: [{date, type:'Point', coordinates:[lon, lat], magnitudeValue: null, magnitudeUnit:null}],
-      _severity: 'critical', _simulated: true
-    };
-  }
-
-  makeDrought(overrides = {}) {
-    const regions = [
-      {name:'Horn of Africa – Ethiopia/Somalia',lat:9.0,lon:40.5},
-      {name:'US Southwest – Arizona',lat:33.4,lon:-112.1},
-      {name:'Australia – Queensland',lat:-23.0,lon:144.0},
-      {name:'Chile – Central Valley',lat:-34.5,lon:-71.0},
-      {name:'Southern Europe – Spain/Portugal',lat:39.5,lon:-5.0},
-    ];
-    const region = pick(regions);
-    const date = overrides.date || this.randomDate(30);
-    return {
-      id: this.generateId(), title: `Severe Drought – ${region.name.split('–')[0].trim()}`,
-      description: `Exceptional drought conditions in ${region.name}. Precipitation deficit exceeding ${randInt(40,80)}% below seasonal average.`,
-      closed: null, link: '#',
-      categories: [{id:'drought', title:'Drought'}],
-      sources: [{id:'FEWS NET', url:'https://fews.net/'}],
-      geometry: [{date, type:'Point', coordinates:[region.lon, region.lat], magnitudeValue:null, magnitudeUnit:null}],
-      _severity: 'moderate', _simulated: true, ...overrides
-    };
-  }
-
-  seed(count = 500) {
-    const events = [];
-    // Earthquakes (45% — realistic distribution)
-    for (let i = 0; i < Math.floor(count * 0.45); i++) events.push(this.makeQuake());
-    // Wildfires (15%)
-    for (let i = 0; i < Math.floor(count * 0.15); i++) events.push(this.makeWildfire());
-    // Hurricanes/Storms (12%)
-    for (let i = 0; i < Math.floor(count * 0.12); i++) events.push(this.makeHurricane());
-    // Volcanoes (10%)
-    for (let i = 0; i < Math.floor(count * 0.10); i++) events.push(this.makeVolcano());
-    // Floods (10%)
-    for (let i = 0; i < Math.floor(count * 0.10); i++) events.push(this.makeFlood());
-    // Drought (4%)
-    for (let i = 0; i < Math.floor(count * 0.04); i++) events.push(this.makeDrought());
-    // Tsunamis (2%)
-    for (let i = 0; i < Math.floor(count * 0.02); i++) {
-      const linkedQ = events.find(e => e.categories[0].id === 'earthquakes' && e._severity === 'critical');
-      events.push(this.makeTsunami(linkedQ));
-    }
-    // Sort newest first
-    events.sort((a,b) => new Date(getEventLatestDate(b)) - new Date(getEventLatestDate(a)));
-    return events;
-  }
-
-  startLiveSimulation() {
-    if (this.liveInterval) clearInterval(this.liveInterval);
-    this.liveInterval = setInterval(() => {
-      const r = Math.random();
-      let newEvent;
-      if (r < 0.5) newEvent = this.makeQuake({date: new Date().toISOString()});
-      else if (r < 0.7) newEvent = this.makeWildfire({date: new Date().toISOString()});
-      else if (r < 0.82) newEvent = this.makeHurricane({date: new Date().toISOString()});
-      else if (r < 0.92) newEvent = this.makeVolcano({date: new Date().toISOString()});
-      else newEvent = this.makeFlood({date: new Date().toISOString()});
-
-      State.simulatedEvents.unshift(newEvent);
-      State.events.unshift(newEvent);
-      App.applyFilters();
-      Globe3D.addEventMarker(newEvent);
-      AlertManager.checkNewEvent(newEvent);
-
-      // Rare: follow-on tsunami after big quake
-      if (newEvent.categories[0].id === 'earthquakes' && newEvent._severity === 'critical' && Math.random() < 0.3) {
-        setTimeout(() => {
-          const t = this.makeTsunami(newEvent);
-          State.events.unshift(t);
-          App.applyFilters();
-          Globe3D.addEventMarker(t);
-          AlertManager.checkNewEvent(t);
-          toast(`🌊 Tsunami warning generated after ${newEvent.title}`, 'critical', 6000);
-        }, randInt(120000, 300000)); // 2–5 min delay
-      }
-
-      const sev = newEvent._severity;
-      if (sev === 'critical' || sev === 'high') {
-        const meta = getCatMeta(newEvent.categories);
-        toast(`${meta.icon} NEW: ${newEvent.title}`, sev === 'critical' ? 'critical' : 'warn', 5000);
-      }
-
-      AIEngine.generateInsights();
-      BriefingGenerator.updateBriefing();
-    }, randInt(15000, 60000));
-  }
-}
-const Simulator = new EventDataSimulator();
 
 /* ---------------------------------------
    INSIGHTS (rule-based counts)
@@ -2918,7 +2691,6 @@ const AlertManager = {
           </div>
           <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn-secondary" onclick="AlertManager.requestNotifications()"><i class="fa fa-bell"></i> Enable Notifications</button>
-            <button class="btn-secondary" onclick="AlertManager.testAlert()"><i class="fa fa-flask"></i> Test Alert</button>
           </div>
         </div>
       </div>
@@ -2937,21 +2709,6 @@ const AlertManager = {
     const perm = await Notification.requestPermission();
     if (perm === 'granted') toast('✅ Notifications enabled!', 'success');
     else toast('Notifications denied by browser', 'warn');
-  },
-
-  testAlert() {
-    const testEvent = Simulator.makeQuake({ date: new Date().toISOString() });
-    testEvent._severity = 'high';
-    if (State.alerts.locations.length > 0) {
-      const loc = State.alerts.locations[0];
-      const coord = getEventCoords(testEvent);
-      if (coord) {
-        testEvent.geometry[0].coordinates = [loc.lon + rand(-1,1), loc.lat + rand(-1,1)];
-        this.checkNewEvent(testEvent);
-      }
-    } else {
-      toast('Add a location first to test proximity alerts', 'warn');
-    }
   }
 };
 
@@ -3637,7 +3394,7 @@ const DashboardModule = {
           <div class="dash-section">
             <h3><i class="fa fa-info-circle"></i> About Earth Pulse</h3>
             <div class="dash-about-card">
-              <p>Earth Pulse maps real events from NASA EONET and the USGS. Nothing shown is simulated unless the page is opened in demo mode.</p>
+              <p>Earth Pulse maps real events from NASA EONET and the USGS. Nothing shown is simulated.</p>
               <div class="dash-about-sources">
                 <span class="dash-source-badge">🛰️ NASA EONET v3</span>
                 <span class="dash-source-badge">🌦️ Open-Meteo</span>
@@ -3704,11 +3461,11 @@ const WeatherModule = {
     return r.json();
   },
 
-  async render(query){
+  async render(query, at){
     const c=document.getElementById('weatherContent');
     c.innerHTML=`<div class="wx-loading"><div class="spinner"></div><p>Fetching weather for <b>${query}</b>…</p></div>`;
     try{
-      const loc=await this.geocode(query);
+      const loc=at||await this.geocode(query);
       const [wx,aq]=await Promise.all([this.fetchWeather(loc.lat,loc.lon),this.fetchAQ(loc.lat,loc.lon)]);
       const curr=wx.current;
       const uv=this.UV_LABEL(curr.uv_index||0);
@@ -3764,7 +3521,7 @@ const WeatherModule = {
   init(){
     document.getElementById('wxSearchBtn')?.addEventListener('click',()=>{const q=document.getElementById('wxSearchInput').value.trim();if(q)this.render(q);});
     document.getElementById('wxSearchInput')?.addEventListener('keypress',e=>{if(e.key==='Enter')document.getElementById('wxSearchBtn')?.click();});
-    document.getElementById('wxLocBtn')?.addEventListener('click',()=>{if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(async p=>{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${p.coords.latitude}&lon=${p.coords.longitude}`);const d=await r.json();this.render(d.address?.city||d.address?.town||`${p.coords.latitude.toFixed(2)},${p.coords.longitude.toFixed(2)}`);},()=>toast('Location denied','error'));});
+    document.getElementById('wxLocBtn')?.addEventListener('click',()=>{if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{const lat=Math.round(p.coords.latitude*100)/100,lon=Math.round(p.coords.longitude*100)/100;this.render('your area',{lat,lon,name:'Your area (about 1 km)'});},()=>toast('Location denied','error'));});
     document.querySelectorAll('.wx-city-btn').forEach(btn=>btn.addEventListener('click',()=>this.render(btn.dataset.city)));
   }
 };
@@ -4005,7 +3762,7 @@ async function fetchUsgsQuakes(){
       categories:[{id:'earthquakes',title:'Earthquakes'}],
       sources:[{id:'USGS',url:p.url}],
       geometry:[{date,type:'Point',coordinates:[c[0],c[1]],magnitudeValue:mag,magnitudeUnit:'Mw'}],
-      _depth:c[2], _simulated:false
+      _depth:c[2]
     };
     ev._severity=getSeverity(ev);
     return ev;
@@ -4074,8 +3831,8 @@ const App = {
     setLoadStatus('📡 Loading event categories…');
     await this.loadCategories();
 
-    // Load events (try real API, fall back to simulation)
-    setLoadStatus('⚡ Loading 500+ seeded events…');
+    // Load events from the real feeds
+    setLoadStatus('📡 Loading events…');
     await this.loadEvents();
 
     // Init all modules
@@ -4089,9 +3846,6 @@ const App = {
     // Generate first insights
     AIEngine.generateInsights();
     BriefingGenerator.updateBriefing();
-
-    // Start live simulation
-    if(DEMO_MODE){ setLoadStatus('Demo mode: starting simulated events…'); Simulator.startLiveSimulation(); showDemoBanner(); }
 
     // Setup UI
     this.setupUI();
@@ -4144,39 +3898,19 @@ const App = {
     });
   },
 
-  async loadEvents(){ /* real data only unless ?demo */
+  async loadEvents(){
     try{
       document.getElementById('statusText').innerHTML='<i class="fa fa-satellite-dish pulse"></i> Connecting to NASA EONET…';
       const data=await apiFetch(buildEventsURL());
-      const realEvents=(data.events||[]).map(e=>{
-        const sev=getSeverity(e);
-        return {...e, _severity:sev, _simulated:false};
-      });
+      const realEvents=(data.events||[]).map(e=>({...e, _severity:getSeverity(e)}));
       // Real earthquakes (EONET does not include them)
       let quakes=[];
       try{ quakes=await fetchUsgsQuakes(); }catch(err){ console.warn('USGS quakes unavailable',err); }
-      const live=[...realEvents,...quakes];
-      if(DEMO_MODE){
-        const simulated=Simulator.seed(400);
-        State.events=[...live,...simulated];
-        State.simulatedEvents=simulated;
-        toast('Demo mode: '+simulated.length+' SIMULATED events added to '+live.length+' real ones', 'warn', 6000);
-      }else{
-        State.events=live;
-        State.simulatedEvents=[];
-        toast('Loaded '+realEvents.length+' NASA events and '+quakes.length+' USGS earthquakes', 'success', 4000);
-      }
+      State.events=[...realEvents,...quakes];
+      toast('Loaded '+realEvents.length+' NASA events and '+quakes.length+' USGS earthquakes', 'success', 4000);
     }catch(e){
-      if(DEMO_MODE){
-        const simulated=Simulator.seed(500);
-        State.events=simulated;
-        State.simulatedEvents=simulated;
-        toast('Demo mode: NASA unavailable, showing SIMULATED events only', 'warn', 6000);
-      }else{
-        State.events=[];
-        State.simulatedEvents=[];
-        toast('Could not reach NASA EONET. No events are shown — nothing is simulated. Check your connection and reload.', 'error', 9000);
-      }
+      State.events=[];
+      toast('Could not reach NASA EONET. No events are shown. Check your connection and reload.', 'error', 9000);
     }
 
     // Update category counts
@@ -4427,7 +4161,7 @@ const App = {
     document.getElementById('btnGeolocate')?.addEventListener('click',()=>{
       if(!navigator.geolocation){toast('Geolocation not supported','error');return;}
       navigator.geolocation.getCurrentPosition(p=>{
-        State.nearMe={lat:p.coords.latitude,lon:p.coords.longitude,radius:parseInt(document.getElementById('radiusSelect')?.value||200)};
+        State.nearMe={lat:Math.round(p.coords.latitude*100)/100,lon:Math.round(p.coords.longitude*100)/100,radius:parseInt(document.getElementById('radiusSelect')?.value||200)};
         UIManager.renderNearMe(State.nearMe.lat,State.nearMe.lon,State.nearMe.radius);
       },()=>toast('Location denied','error'));
     });

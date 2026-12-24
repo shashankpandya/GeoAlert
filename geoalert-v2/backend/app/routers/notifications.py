@@ -1,8 +1,9 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.security import require_api_key
 from pydantic import BaseModel
 from typing import Optional, List
 
-router = APIRouter(prefix="/api/user/notification-preferences", tags=["notifications"])
+router = APIRouter(prefix="/api/user/notification-preferences", tags=["notifications"], dependencies=[Depends(require_api_key)])
 _store: dict = {}
 
 

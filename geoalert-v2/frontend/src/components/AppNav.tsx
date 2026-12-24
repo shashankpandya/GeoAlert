@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { A11yToolbar } from './A11yToolbar';
-import { API_BASE } from '@/lib/api';
 
 function useApiStatus() {
   const [online, setOnline] = useState<boolean | null>(null);
@@ -12,8 +11,9 @@ function useApiStatus() {
     let mounted = true;
     const check = async () => {
       try {
-        const r = await fetch(`${API_BASE}/health`, { signal: AbortSignal.timeout(3000) });
-        if (mounted) setOnline(r.ok);
+        const r = await fetch('/v1/health', { signal: AbortSignal.timeout(8000) });
+        const ok = r.ok && (await r.json()).status !== 'down';
+        if (mounted) setOnline(ok);
       } catch {
         if (mounted) setOnline(false);
       }
@@ -37,8 +37,10 @@ function IconMenu({ open }: { open: boolean }) {
 
 // Primary destinations, ordered by how often people need them.
 const NAV_LINKS = [
+  { href: '/',        label: 'Home' },
   { href: '/map',     label: 'Live Map' },
-  { href: '/status', label: 'Status' },
+  { href: '/status',  label: 'Status' },
+  { href: '/privacy', label: 'Privacy' },
 ];
 const CRISIS = { href: '/crisis', label: 'Crisis Mode' };
 
@@ -51,7 +53,7 @@ export function AppNav() {
   const setMenuOpen = (v: boolean | ((o: boolean) => boolean)) =>
     setOpenFor(prev => ((typeof v === 'function' ? v(prev === pathname) : v) ? pathname : null));
   const menuBtnRef = useRef<HTMLButtonElement>(null);
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
+  const isActive = (href: string) => pathname === href || (href !== '/' && pathname.startsWith(href + '/'));
   const apiLabel = apiOnline === null ? 'checking' : apiOnline ? 'online' : 'offline';
 
   // Close the mobile menu on Escape.
@@ -95,15 +97,16 @@ export function AppNav() {
 
         <div className="ga-nav-end">
           {/* Always-reachable emergency shortcut — visible on every screen size */}
-          <Link href={CRISIS.href} className="ga-nav-link ga-nav-crisis" aria-current={isActive(CRISIS.href) ? 'page' : undefined}>
+          {/* A plain link: Crisis Mode is its own small document, not part of this app bundle */}
+          <a href={CRISIS.href} className="ga-nav-link ga-nav-crisis">
             {CRISIS.label}
-          </Link>
+          </a>
 
           <Link
             href="/status"
             className="ga-nav-hide-sm"
             aria-label={`Alert service ${apiLabel} — open system status`}
-            title={apiOnline ? `Alert service online — ${API_BASE}` : apiOnline === false ? 'Alert service unreachable — showing cached data where possible' : 'Checking alert service…'}
+            title={apiOnline ? 'Alert service online' : apiOnline === false ? 'Alert service unreachable' : 'Checking alert service…'}
             style={{
               display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none',
               fontSize: '0.72rem', fontWeight: 600, flexShrink: 0,
@@ -143,7 +146,7 @@ export function AppNav() {
           </form>
           <Link href="/" className="ga-menu-item" aria-current={pathname === '/' ? 'page' : undefined}>Home</Link>
           <Link href="/map" className="ga-menu-item" aria-current={isActive('/map') ? 'page' : undefined}>Live Map</Link>
-          <Link href="/crisis" className="ga-menu-item crisis" aria-current={isActive('/crisis') ? 'page' : undefined}>Crisis Mode — text only</Link>
+          <a href="/crisis" className="ga-menu-item crisis">Crisis Mode — text only</a>
           <Link href="/status" className="ga-menu-item" aria-current={isActive('/status') ? 'page' : undefined}>System status</Link>
           <Link href="/privacy" className="ga-menu-item" aria-current={isActive('/privacy') ? 'page' : undefined}>Privacy &amp; data</Link>
           <a href="/classic/" className="ga-menu-item">Classic Earth Pulse (v1)</a>

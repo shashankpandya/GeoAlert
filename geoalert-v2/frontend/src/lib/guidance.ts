@@ -79,3 +79,9 @@ export const EMERGENCY_NUMBERS: { region: string; number: string; note?: string 
   { region: 'Japan', number: '110 (police) · 119 (fire/ambulance)' },
   { region: 'Anywhere with a mobile signal', number: '112', note: 'Works on most networks worldwide' },
 ];
+
+/** Always visible in Crisis Mode. Add a region by adding a row. */
+export const HOTLINES: { region: string; numbers: { number: string; label: string }[] }[] = [
+  { region: 'India', numbers: [{ number: '112', label: 'emergency' }, { number: '108', label: 'ambulance' }, { number: '1078', label: 'disaster' }] },
+  { region: 'US / Canada', numbers: [{ number: '911', label: 'emergency' }] },
+];

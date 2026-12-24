@@ -6,6 +6,7 @@ import { Geist, Geist_Mono, Plus_Jakarta_Sans, Source_Serif_4 } from 'next/font/
 import './globals.css';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { AppNav } from '@/components/AppNav';
+import { OfflineIndicator } from '@/components/OfflineIndicator';
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const display = Plus_Jakarta_Sans({ variable: '--font-display', subsets: ['latin'], weight: ['600', '700', '800'] });
@@ -57,6 +58,7 @@ function SiteFooter() {
       }}>
         <span>GeoAlert · Safety-first emergency alerts. In immediate danger, call your local emergency number.</span>
         <nav aria-label="Footer" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Link href="/" style={{ color: 'var(--text-muted)' }}>Home</Link>
           <Link href="/map" style={{ color: 'var(--text-muted)' }}>Live Map</Link>
           <Link href="/crisis" style={{ color: 'var(--text-muted)' }}>Crisis Mode</Link>
           <Link href="/status" style={{ color: 'var(--text-muted)' }}>Status</Link>
@@ -85,6 +87,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div id="alert-announcer" aria-live="polite" aria-atomic={false}
                aria-relevant="additions text" className="sr-only" />
           <AppNav />
+          <OfflineIndicator />
           <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
             {children}
           </main>

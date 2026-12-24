@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
       },
-      // App routes
+      // App routes. The browser talks only to this site and to OpenStreetMap for map tiles.
       {
         source: "/((?!classic).*)",
         headers: [
@@ -25,19 +25,24 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+              // React needs eval only in development.
+              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
               "style-src 'self' 'unsafe-inline'",
-              // img-src: allow OSM tiles from ALL valid origins MapLibre uses
-              "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.openstreetmap.org",
-              // connect-src: allow API + tile downloads
-              "connect-src 'self' http://localhost:8000 https://geoalert-1.onrender.com https://eonet.gsfc.nasa.gov https://earthquake.usgs.gov https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://*.openstreetmap.org",
+              "img-src 'self' data: blob: https://tile.openstreetmap.org",
+              "connect-src 'self' https://tile.openstreetmap.org",
               "worker-src 'self' blob:",
+              "object-src 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
               "frame-ancestors 'none'",
             ].join("; "),
           },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=()" },
         ],
       },
+      // Browsers must always check for a newer service worker.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
 };

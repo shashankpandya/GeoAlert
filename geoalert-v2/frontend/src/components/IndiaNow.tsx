@@ -1,54 +1,48 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { Alert } from '@/types';
-import { fetchQuakes, inIndiaRegion } from '@/lib/quakes';
-import { fetchWorldEvents } from '@/lib/eonet';
-import { timeAgo, fetchAlertsPaged } from '@/lib/api';
+import { isExpired, safetyOrder, SEVERITY_RANK } from '@/config/safety-invariants';
+import { alertTiming, viewerTimeZone } from '@/lib/time-format';
+import type { CapAlertsResponse } from '@/types/cap-normalized';
+import { SeverityMark } from './SeverityMark';
+import { FeedWarning, loadCap } from './LiveAlertPreview';
 
-/** Official warnings, recent earthquakes and open natural events in and around India. Real data only. */
+/** Official warnings and observed events in and around India. Real data only. */
 export function IndiaNow() {
-  const [items, setItems] = useState<Alert[] | null>(null);
+  const [data, setData] = useState<CapAlertsResponse | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    Promise.allSettled([fetchQuakes(), fetchWorldEvents(200), fetchAlertsPaged(1000, 12000)]).then(([q, e, o]) => {
-      if (!alive) return;
-      if (q.status === 'rejected' && e.status === 'rejected' && o.status === 'rejected') { setFailed(true); return; }
-      const official = (o.status === 'fulfilled' ? o.value.alerts : []).filter(a => inIndiaRegion(a.geometry));
-      const rest = [...(q.status === 'fulfilled' ? q.value : []), ...(e.status === 'fulfilled' ? e.value : [])].filter(a => inIndiaRegion(a.geometry));
-      const bySev = ['extreme', 'severe', 'moderate', 'minor'];
-      official.sort((a, b) => bySev.indexOf(a.severity) - bySev.indexOf(b.severity));
-      rest.sort((a, b) => +new Date(b.effective) - +new Date(a.effective));
-      setItems([...official, ...rest]); // official warnings first
-    });
+    loadCap('india').then(d => { if (alive) setData(d); }).catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, []);
 
-  if (failed) return <p className="h-muted">The alert, USGS and NASA services aren’t responding right now. <Link href="/map?region=india">Open the India map</Link> to try again.</p>;
-  if (!items) return <div aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="ga-skeleton" style={{ height: 48, marginBottom: 8 }} />)}</div>;
-  if (!items.length) return <p className="h-muted">No official warnings, no earthquakes of magnitude 2.5 or more and no open NASA events in the region. <Link href="/map?region=india">Open the India map</Link>.</p>;
+  if (failed) return <p className="h-muted" role="alert">The alert service isn’t responding right now. This does not mean there are no warnings. <Link href="/map?region=india">Open the India map</Link> to try again.</p>;
+  if (!data) return <div aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="ga-skeleton" style={{ height: 48, marginBottom: 8 }} />)}</div>;
+
+  const items = safetyOrder(
+    data.alerts.filter(a => !isExpired(a) && a.msgType !== 'Cancel'),
+    a => (a.authority === 'official' ? 1e14 : 0) + SEVERITY_RANK[a.severity] * 1e13 + Date.parse(a.sent) / 1e3,
+  );
+  if (!items.length) return <><FeedWarning data={data} /><p className="h-muted">No active entries for the region were received from our sources. <Link href="/map?region=india">Open the India map</Link>.</p></>;
 
   return (
     <>
+      <FeedWarning data={data} />
       <ul className="h-alerts">
-        {items.slice(0, 6).map(a => {
-          const quake = a.category === 'earthquakes';
-          const warning = a.origin !== 'world';
-          return (
-            <li key={a.id} className="h-alert" style={{ ['--sev-color' as string]: a.origin !== 'world' ? `var(--sev-${a.severity})` : 'var(--accent)' }}>
-              <Link href="/map?region=india">
-                <span className="h-sev" style={{ color: warning ? `var(--sev-${a.severity})` : 'var(--text-muted)' }}>{warning ? a.severity : quake ? 'Earthquake' : 'Event'}</span>
-                <span className="h-ev">{quake ? a.event.replace(' earthquake', '') : a.event}</span>
-                <span className="h-ar">{quake ? a.areas[0] : a.areas[0] ?? 'Natural event'}</span>
-                <span className="h-tm">{timeAgo(a.effective)}</span>
-              </Link>
-            </li>
-          );
-        })}
+        {items.slice(0, 6).map(a => (
+          <li key={a.id} className={`h-alert sev-${a.severity === 'Unknown' ? 'unrated' : a.severity.toLowerCase()}`}>
+            <Link href="/map?region=india">
+              <span className="h-sev"><SeverityMark severity={a.severity} /></span>
+              <span className="h-ev">{a.info.event}</span>
+              <span className="h-ar">{a.area.areaDesc || 'Area not specified'} · {a.authority === 'official' ? a.sender : a.authority === 'community' ? 'Community, unverified' : 'Observed event'}</span>
+              <span className="h-tm">{alertTiming(a.sent, a.expires, viewerTimeZone())}</span>
+            </Link>
+          </li>
+        ))}
       </ul>
-      <p className="h-more"><Link href="/map?region=india">{items.length} in total — see them on the map</Link></p>
+      <p className="h-more"><Link href="/map?region=india">{items.length} in total: see them on the map</Link></p>
     </>
   );
 }

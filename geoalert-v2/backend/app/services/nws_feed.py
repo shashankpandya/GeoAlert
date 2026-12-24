@@ -8,13 +8,14 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 import httpx
+from app.config import settings
 from app.parsers.cap_parser import ParsedAlert, ParseError
 
 logger = logging.getLogger(__name__)
 
 NWS_API_BASE = "https://api.weather.gov"
 NWS_HEADERS = {
-    "User-Agent": "GeoAlert/2.0 (emergency-alert-platform; contact@geoalert.dev)",
+    "User-Agent": f"GeoAlert/2.0 ({settings.GEOALERT_CONTACT})",
     "Accept": "application/geo+json",
 }
 

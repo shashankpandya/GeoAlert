@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.database import get_db
+from app.security import require_api_key
 from app.models.models import Source
 from app.services.nws_feed import fetch_nws_alerts
 from app.services.sachet_feed import fetch_sachet_alerts
@@ -159,7 +160,7 @@ async def _sync_nws_background(area: Optional[str], db_factory):
         except Exception as e:
             logger.exception(f"NWS sync failed: {e}")
 
-@router.post("/sync/nws")
+@router.post("/sync/nws", dependencies=[Depends(require_api_key)])
 async def sync_nws(
     background_tasks: BackgroundTasks,
     area: Optional[str] = Query(None, description="2-letter US state code, e.g. CA or TX. Omit for all US alerts."),
@@ -171,7 +172,7 @@ async def sync_nws(
     Fetches all active NWS alerts (or for a specific state) and stores them
     in the database. Runs in the background and returns immediately.
 
-    **No API key required.** NWS data is free and public.
+    Requires the X-API-Key header.
 
     After calling this, query GET /api/alerts to see the ingested data.
     """
@@ -203,14 +204,14 @@ async def nws_status(db: AsyncSession = Depends(get_db)):
     }
 
 
-@router.post("/sync/sachet")
+@router.post("/sync/sachet", dependencies=[Depends(require_api_key)])
 async def sync_sachet(background_tasks: BackgroundTasks):
     """
     Trigger a live sync of India's active alerts from NDMA Sachet.
 
     Sachet is the national CAP platform: it carries warnings from IMD, the Central Water
     Commission, the Forest Survey of India and State Disaster Management Authorities.
-    **No API key required.** Runs in the background and returns immediately.
+    Requires the X-API-Key header. Runs in the background and returns immediately.
     """
     background_tasks.add_task(_sync_sachet_background)
     return {

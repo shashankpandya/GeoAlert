@@ -3,22 +3,47 @@
 import React, { useEffect, useRef, useState, useCallback, KeyboardEvent } from 'react';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Map as MLMap, MapMouseEvent, GeoJSONSource, ExpressionSpecification } from 'maplibre-gl';
-import { AlertFeatureCollection, GeographicCoordinates, Severity } from '@/types';
-import { INDIA_BBOX } from '@/lib/quakes';
+import { REGION_BBOX, parseMapState, type Camera, type Region } from '@/lib/map-model';
+import type { CapSeverity } from '@/types/cap-normalized';
+import { SEVERITY_SHAPE, SeverityMark } from './SeverityMark';
 
 interface MapViewProps {
-  alerts: AlertFeatureCollection;
-  userLocation?: GeographicCoordinates;
+  alerts: GeoJSON.FeatureCollection;
   selectedAlertId?: string;
   onAlertSelect: (alertId: string) => void;
   offlineMode?: boolean;
-  /** Where to look: continental US (alerts) or the whole world (global events) */
-  view?: 'us' | 'world' | 'india';
+  view?: Region;
+  /** Called only for a view the person moved by hand; null once geolocation has been used. */
+  onCameraChange?: (camera: Camera | null) => void;
+  onTileProblem?: (failing: boolean) => void;
 }
 
-const SEV_COLORS: Record<Severity, string> = {
-  extreme: '#dc2626', severe: '#ea580c', moderate: '#ca8a04', minor: '#16a34a',
+const SEV_COLORS: Record<CapSeverity, string> = {
+  Extreme: '#be123c', Severe: '#c2410c', Moderate: '#a16207', Minor: '#15803d', Unknown: '#475569',
 };
+const SEVERITIES = Object.keys(SEV_COLORS) as CapSeverity[];
+const TILE_WAIT_MS = 12000;
+const WORLD_VIEW = { center: [10, 22] as [number, number], zoom: 1.6 };
+
+const bounds = (r: 'india' | 'us'): [[number, number], [number, number]] =>
+  [[REGION_BBOX[r][0], REGION_BBOX[r][1]], [REGION_BBOX[r][2], REGION_BBOX[r][3]]];
+
+/** One map icon per severity, using the same shapes as the text labels so colour is never needed. */
+function severityIcon(sev: CapSeverity): ImageData | null {
+  const c = document.createElement('canvas');
+  c.width = c.height = 40;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.translate(4, 4);
+  g.scale(2, 2);
+  const path = new Path2D(SEVERITY_SHAPE[sev]);
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 2.5;
+  g.stroke(path);
+  g.fillStyle = SEV_COLORS[sev];
+  g.fill(path);
+  return g.getImageData(0, 0, 40, 40);
+}
 
 /** Bounding box [minLon,minLat,maxLon,maxLat] of any GeoJSON geometry, or null. */
 function geometryBounds(geom: unknown): [number, number, number, number] | null {
@@ -34,7 +59,10 @@ function geometryBounds(geom: unknown): [number, number, number, number] | null 
   return isFinite(minX) ? [minX, minY, maxX, maxY] : null;
 }
 
-export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, offlineMode = false, view = 'us' }: MapViewProps) {
+// 256px raster tiles are fetched one level deeper than the map zoom; z11 tiles are about 20 km wide.
+const LOCATE_MAX_ZOOM = 10;
+
+export function MapView({ alerts, selectedAlertId, onAlertSelect, offlineMode = false, view = 'world', onCameraChange, onTileProblem }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -44,6 +72,12 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
   const features = alerts.features;
   const onSelectRef = useRef(onAlertSelect);
   useEffect(() => { onSelectRef.current = onAlertSelect; }, [onAlertSelect]);
+  const viewRef = useRef(view);
+  const alertsRef = useRef(alerts);
+  const cameraRef = useRef(onCameraChange);
+  const problemRef = useRef(onTileProblem);
+  useEffect(() => { viewRef.current = view; alertsRef.current = alerts; cameraRef.current = onCameraChange; problemRef.current = onTileProblem; });
+  const [tileProblem, setTileProblem] = useState(false);
 
   const say = useCallback((msg: string) => {
     setAnnounce('');
@@ -54,17 +88,23 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
     if (!containerRef.current || mapRef.current) return;
     let m: MLMap | undefined;
     let cancelled = false;
+    let located = false; // once true, the centre may reveal where the person is, so it is never reported
+    const report = (failing: boolean) => { if (!cancelled) { setTileProblem(failing); problemRef.current?.(failing); } };
+    let tileSeen = false;
+    const slow = setTimeout(() => { if (!tileSeen) report(true); }, TILE_WAIT_MS);
     (async () => {
       const ml = await import('maplibre-gl');
       // See scripts/copy-maplibre-worker.mjs — the bundled worker URL is broken under Next.
       ml.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
       if (cancelled || !containerRef.current) return; // unmounted (or StrictMode re-run) while loading
+      const shared = parseMapState(window.location.search).camera;
+      const region = viewRef.current;
       const map = new ml.Map({
         container: containerRef.current!,
         style: { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, attribution: 'OpenStreetMap' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] },
-        ...(view === 'india' && !userLocation
-          ? { bounds: [[INDIA_BBOX[0], INDIA_BBOX[1]], [INDIA_BBOX[2], INDIA_BBOX[3]]] as [[number, number], [number, number]], fitBoundsOptions: { padding: 12 } }
-          : { center: (userLocation ? [userLocation.longitude, userLocation.latitude] : view === 'world' ? [10, 22] : [-98.58, 39.83]) as [number, number], zoom: view === 'world' ? 1.6 : 4 }),
+        ...(shared ? { center: [shared.lon, shared.lat] as [number, number], zoom: shared.z }
+          : region === 'world' ? WORLD_VIEW
+          : { bounds: bounds(region), fitBoundsOptions: { padding: 12 } }),
         keyboard: true,
         attributionControl: { compact: true },
       });
@@ -72,20 +112,37 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
       mapRef.current = map;
       map.addControl(new ml.NavigationControl({ showCompass: false }), 'top-right');
       // Geolocation only runs when the user presses the button — never automatically.
-      map.addControl(new ml.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, trackUserLocation: false }), 'top-right');
-      map.on('load', () => {
-        setLoaded(true);
-        map.addSource('alerts', { type: 'geojson', data: alerts });
-        map.addLayer({ id: 'alert-fills', type: 'fill', source: 'alerts',
-          paint: { 'fill-color': ['match',['get','severity'],'extreme',SEV_COLORS.extreme,'severe',SEV_COLORS.severe,'moderate',SEV_COLORS.moderate,'minor',SEV_COLORS.minor,'#9ca3af'], 'fill-opacity': 0.35 } });
-        map.addLayer({ id: 'alert-lines', type: 'line', source: 'alerts',
-          paint: { 'line-color': ['match',['get','severity'],'extreme',SEV_COLORS.extreme,'severe',SEV_COLORS.severe,'moderate',SEV_COLORS.moderate,'minor',SEV_COLORS.minor,'#9ca3af'], 'line-width': 2 } });
-        const sevColor = ['match',['get','severity'],'extreme',SEV_COLORS.extreme,'severe',SEV_COLORS.severe,'moderate',SEV_COLORS.moderate,'minor',SEV_COLORS.minor,'world','#0e7490','#9ca3af'] as ExpressionSpecification;
-        map.addLayer({ id: 'alert-halo', type: 'circle', source: 'alerts', filter: ['==', ['geometry-type'], 'Point'],
-          paint: { 'circle-color': sevColor, 'circle-opacity': 0.22, 'circle-radius': 14 } });
-        map.addLayer({ id: 'alert-points', type: 'circle', source: 'alerts', filter: ['==', ['geometry-type'], 'Point'],
-          paint: { 'circle-color': sevColor, 'circle-radius': 6, 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
-        for (const id of ['alert-points', 'alert-halo']) {
+      // Tile requests reveal the area on screen to OpenStreetMap, so stop at a district-sized view.
+      const geolocate = new ml.GeolocateControl({ positionOptions: { enableHighAccuracy: false }, trackUserLocation: false, fitBoundsOptions: { maxZoom: LOCATE_MAX_ZOOM } });
+      geolocate.on('geolocate', () => { located = true; cameraRef.current?.(null); });
+      map.addControl(geolocate, 'top-right');
+      map.on('moveend', e => {
+        if (!(e as { originalEvent?: unknown }).originalEvent || located) return;
+        const c = map.getCenter();
+        cameraRef.current?.({ lat: c.lat, lon: c.lng, z: map.getZoom() });
+      });
+      map.on('error', e => { if ((e as { sourceId?: string }).sourceId === 'osm') report(true); });
+      map.on('sourcedata', (e: { sourceId?: string; tile?: { state?: string } }) => {
+        if (e.sourceId === 'osm' && e.tile?.state === 'loaded') { tileSeen = true; report(false); }
+      });
+      // 'style.load' does not wait for tiles, so alerts draw even when the tile server is unreachable.
+      map.once('style.load', () => {
+        for (const sev of SEVERITIES) {
+          const img = severityIcon(sev);
+          if (img) map.addImage(`sev-${sev}`, img, { pixelRatio: 2 });
+        }
+        map.addSource('alerts', { type: 'geojson', data: alertsRef.current });
+        const sevColor = ['match', ['get', 'severity'], ...SEVERITIES.flatMap(k => [k, SEV_COLORS[k]]), SEV_COLORS.Unknown] as unknown as ExpressionSpecification;
+        map.addLayer({ id: 'alert-fills', type: 'fill', source: 'alerts', filter: ['!=', ['geometry-type'], 'Point'],
+          paint: { 'fill-color': sevColor, 'fill-opacity': 0.25 } });
+        // Dashed outlines mark anything that is not from an official authority.
+        map.addLayer({ id: 'alert-lines', type: 'line', source: 'alerts', filter: ['==', ['get', 'authority'], 'official'],
+          paint: { 'line-color': sevColor, 'line-width': 2 } });
+        map.addLayer({ id: 'alert-lines-other', type: 'line', source: 'alerts', filter: ['!=', ['get', 'authority'], 'official'],
+          paint: { 'line-color': sevColor, 'line-width': 2, 'line-dasharray': [2, 2] } });
+        map.addLayer({ id: 'alert-points', type: 'symbol', source: 'alerts', filter: ['==', ['geometry-type'], 'Point'],
+          layout: { 'icon-image': ['concat', 'sev-', ['get', 'severity']], 'icon-allow-overlap': true } });
+        for (const id of ['alert-points', 'alert-fills']) {
           map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
           map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
           map.on('click', id, (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
@@ -93,16 +150,11 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
             if (pid) onSelectRef.current(pid);
           });
         }
-        map.on('mouseenter', 'alert-fills', () => { map.getCanvas().style.cursor = 'pointer'; });
-        map.on('mouseleave', 'alert-fills', () => { map.getCanvas().style.cursor = ''; });
-        map.on('click', 'alert-fills', (e: MapMouseEvent & { features?: GeoJSON.Feature[] }) => {
-          const id = e.features?.[0]?.properties?.alertId;
-          if (id) onSelectRef.current(id);
-        });
+        setLoaded(true);
       });
-    })();
-    return () => { cancelled = true; m?.remove(); mapRef.current = null; };
-  }, []); // eslint-disable-line
+    })().catch(() => report(true)); // no WebGL, or the map code could not be downloaded
+    return () => { cancelled = true; clearTimeout(slow); m?.remove(); mapRef.current = null; };
+  }, []);
 
   useEffect(() => {
     if (mapRef.current && loaded) {
@@ -112,13 +164,14 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
   }, [alerts, loaded]);
 
   // Fly to the US or the world when the active layer changes
-  const firstView = useRef(true);
+  const framed = useRef<Region | null>(null);
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !loaded) return;
-    if (firstView.current) { firstView.current = false; return; } // the constructor already framed the initial view
-    if (view === 'india') { m.fitBounds([[INDIA_BBOX[0], INDIA_BBOX[1]], [INDIA_BBOX[2], INDIA_BBOX[3]]], { padding: 12, duration: 1200 }); return; }
-    m.flyTo(view === 'world' ? { center: [10, 22], zoom: 1.6, duration: 1200 } : { center: [-98.58, 39.83], zoom: 4, duration: 1200 });
+    if (framed.current === null || framed.current === view) { framed.current = view; return; } // already framed
+    framed.current = view;
+    if (view === 'world') m.flyTo({ ...WORLD_VIEW, duration: 1200 });
+    else m.fitBounds(bounds(view), { padding: 12, duration: 1200 });
   }, [view, loaded]);
 
   // The map is hidden on mobile while the list tab is active — resize when it becomes visible again.
@@ -144,12 +197,13 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
   const handleKey = useCallback((e: KeyboardEvent<HTMLDivElement>) => {
     const m = mapRef.current;
     if (!m) return;
-    if (e.key === 'ArrowLeft') { e.preventDefault(); m.panBy([-50,0]); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); m.panBy([50,0]); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); m.panBy([0,-50]); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); m.panBy([0,50]); }
-    else if (e.key === '+' || e.key === '=') { e.preventDefault(); m.zoomIn(); }
-    else if (e.key === '-') { e.preventDefault(); m.zoomOut(); }
+    // The focused canvas has MapLibre's own keyboard handler; act only when the wrapper itself has focus.
+    const own = e.target === e.currentTarget;
+    const by = { originalEvent: e.nativeEvent };
+    const pan: Record<string, [number, number]> = { ArrowLeft: [-50, 0], ArrowRight: [50, 0], ArrowUp: [0, -50], ArrowDown: [0, 50] };
+    if (own && pan[e.key]) { e.preventDefault(); m.panBy(pan[e.key], {}, by); }
+    else if (own && (e.key === '+' || e.key === '=')) { e.preventDefault(); m.zoomIn({}, by); }
+    else if (own && e.key === '-') { e.preventDefault(); m.zoomOut({}, by); }
     else if ((e.key === 'Enter' || e.key === ' ') && mode === 'pan' && features.length > 0) {
       // Opt in to stepping through alerts; until then Tab moves focus past the map as normal.
       e.preventDefault(); setMode('keyboard-navigate');
@@ -180,6 +234,14 @@ export function MapView({ alerts, userLocation, selectedAlertId, onAlertSelect, 
           Offline - cached data
         </div>
       )}
+      {tileProblem && (
+        <div role='alert' style={{ position:'absolute',top:8,left:8,right:56,zIndex:10,padding:'10px 12px',background:'var(--surface-1)',color:'var(--text-primary)',border:'2px solid var(--sev-moderate)',borderRadius:'var(--radius-sm)',fontSize:'0.82rem',lineHeight:1.5 }}>
+          <strong>The map is not loading.</strong> The alert list still works, or <a href='/crisis'>open Crisis Mode</a> for a text-only page.
+        </div>
+      )}
+      <div aria-label='Severity shapes' role='group' style={{ position:'absolute',top:tileProblem?96:8,left:8,zIndex:5,display:'flex',flexWrap:'wrap',gap:10,maxWidth:'70%',padding:'5px 8px',background:'var(--surface-1)',border:'1px solid var(--border)',borderRadius:'var(--radius-sm)',fontSize:'0.72rem' }}>
+        {SEVERITIES.map(k => <SeverityMark key={k} severity={k} />)}
+      </div>
       <ul role='listbox' aria-label='Alerts on map'
           style={{ position:'absolute',width:1,height:1,overflow:'hidden',clip:'rect(0,0,0,0)' }}>
         {features.map((f, i) => (

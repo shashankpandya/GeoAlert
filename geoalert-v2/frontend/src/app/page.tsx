@@ -37,7 +37,7 @@ export default function Home() {
         <div className="ga-container h-cols">
           <div>
             <h2 id="india-h" className="h-h2">In and around India</h2>
-            <p className="h-sub">Official warnings from NDMA Sachet first, then earthquakes from the USGS and open events from NASA.</p>
+            <p className="h-sub">Official warnings first, then open natural events observed by NASA.</p>
           </div>
           <div><IndiaNow /></div>
         </div>
@@ -46,8 +46,8 @@ export default function Home() {
       <section className="h-sec" aria-labelledby="now-h">
         <div className="ga-container h-cols">
           <div>
-            <h2 id="now-h" className="h-h2">Most severe active alerts</h2>
-            <p className="h-sub">United States, from the National Weather Service. Highest severity first.</p>
+            <h2 id="now-h" className="h-h2">Active alerts now</h2>
+            <p className="h-sub">All sources. Urgent official warnings always come first; moderate, minor and unrated items are ordered on your device.</p>
           </div>
           <div><LiveAlertPreview /></div>
         </div>
@@ -94,7 +94,7 @@ export default function Home() {
             </div>
             <div>
               <dt>Keep alerts without signal</dt>
-              <dd>Choose “Save alerts on this device” in Crisis Mode. They stay readable offline until you remove them on the <Link href="/status">status page</Link>.</dd>
+              <dd>Choose “Save alerts on this device” in Crisis Mode. They stay readable offline until you remove them on the <Link href="/privacy">privacy page</Link>.</dd>
             </div>
             <div>
               <dt>Make it comfortable to read</dt>
@@ -116,8 +116,10 @@ export default function Home() {
           </div>
           <ul className="h-sources">
             <li><b>NDMA Sachet</b> — India’s national alert system: state disaster authorities and central agencies.</li>
+            <li><b>India Meteorological Department</b> — CAP weather warnings, when the feed publishes them.</li>
             <li><b>National Weather Service</b> — United States weather warnings.</li>
-            <li><b>USGS</b> — earthquakes of the past week, worldwide.</li>
+            <li><b>GDACS</b> — global disaster alerts (UN and European Commission).</li>
+            <li><b>USGS</b> — recent earthquakes, worldwide.</li>
             <li><b>NASA EONET</b> — open natural events: storms, fires, volcanoes, floods.</li>
           </ul>
         </div>

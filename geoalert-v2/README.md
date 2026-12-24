@@ -1,72 +1,59 @@
 # GeoAlert v2
 
-Safety-first crisis response platform with real-time emergency alerts,
-offline resilience, official source verification, and WCAG 2.2 AA accessibility.
+Emergency alerts from official sources, normalised to CAP 1.2, with offline support.
+No accounts, no cookies, no third-party analytics. Location stays in the browser.
 
-## Structure
+## How it fits together
 
-```
-geoalert-v2/
-|-- frontend/          Next.js 16 App Router (TypeScript + Tailwind CSS)
-|   |-- src/
-|   |   |-- app/           Pages: / /crisis /map /privacy /admin
-|   |   |-- components/    MapView, AlertDetailsPanel, AppNav, ThemeProvider...
-|   |   |-- lib/           offline-db.ts, location.ts
-|   |   `-- types/         Shared TypeScript types + calculateFreshness()
-|   `-- public/
-|       `-- classic/       Earth Pulse v1 static files (served at /classic/)
-|-- backend/           FastAPI + PostgreSQL/PostGIS + Redis + Celery
-|   |-- app/
-|   |   |-- routers/       17 API endpoints
-|   |   |-- services/      SourceClassifier, AlertIngestionService
-|   |   |-- parsers/       CAP 1.2 XML, GeoJSON, custom format
-|   |   |-- models/        SQLAlchemy ORM (sources, alerts, areas, logs)
-|   |   |-- schemas/       Pydantic v2 request/response schemas
-|   |   |-- middleware/    Rate limiting (Upstash TLS), error handlers
-|   |   `-- tasks/         Celery async ingestion
-|   |-- alembic/           Database migrations
-|   |-- tests/             10 pytest tests (no DB required)
-|   |-- requirements.txt
-|   `-- .env.example       Copy to .env and fill in credentials
-`-- .github/workflows/     CI/CD pipelines
-```
+The web app fetches the feeds in its own server routes, so it runs without the Python backend or a database.
 
-## Quick start
+| URL | What it is |
+|-----|------------|
+| `/` | Live warnings, India first |
+| `/map` | Map, layers, timeline, shareable view |
+| `/crisis` | One plain HTML document under 100 KB |
+| `/status` | Public, read-only feed health |
+| `/privacy` | What is stored and contacted, with clear buttons |
+| `/api/alerts` | Normalised alerts (`?region=india`) |
+| `/v1/health` | Feed health as JSON |
+| `/classic/` | Earth Pulse v1 |
+
+Feeds: NDMA SACHET, IMD CAP RSS, USGS, US National Weather Service, NASA EONET, GDACS.
+
+Safety rules live in `frontend/src/config/safety-invariants.ts`: official Extreme, Immediate and
+evacuation warnings are never dropped, delayed or ranked below anything else.
+
+## Run it
 
 ```bash
-# 1. Backend
-cd backend
-cp .env.example .env        # paste Neon DATABASE_URL and Upstash REDIS_URL
-pip install -r requirements.txt
-alembic upgrade head         # creates tables on Neon
-uvicorn app.main:app --reload
-
-# 2. Frontend (separate terminal)
 cd frontend
 npm install
-npm run dev                  # http://localhost:3000
+npm run dev          # http://localhost:3000
+npm test             # unit tests
+npm run build && npm run test:e2e   # browser tests; uses the live feeds
 ```
 
-## Environment variables
+## Settings (all optional)
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | Neon: `postgresql+asyncpg://...?ssl=require` |
-| `DATABASE_URL_POOLED` | Yes | Neon pooled endpoint (for Alembic) |
-| `REDIS_URL` | Optional | Upstash: `rediss://...` (rate limiting) |
-| `API_KEY` | Yes | Secret key for `/api/alerts/ingest` |
-| `SECRET_KEY` | Yes | JWT signing key |
-| `CORS_ORIGINS` | Yes | JSON array e.g. `["http://localhost:3000"]` |
+| Variable | Used by | Description |
+|----------|---------|-------------|
+| `GEOALERT_CONTACT` | web, backend | URL or email sent in the User-Agent to feed providers. NWS asks for one |
+| `NEXT_PUBLIC_RL_EXPLORE` | web | `true` lets the on-device ranking model explore. Off by default |
 
-## Pages
+Vercel: set the project root to `geoalert-v2/frontend`. `vercel.json` there places functions in Mumbai (`bom1`).
 
-| URL | Description |
-|-----|-------------|
-| `/` | Homepage with live alert preview and feature grid |
-| `/map` | Interactive MapLibre map with sidebar alert list |
-| `/crisis` | Text-only emergency view, under 100KB, works on 2G |
-| `/privacy` | Location consent, data export and deletion |
-| `/admin` | Provider health dashboard, auto-refreshes every 30s |
-| `/classic/` | Earth Pulse v1 static app (no server needed) |
-| `:8000/api/docs` | FastAPI Swagger UI — all 17 endpoints |
+## Backend (optional)
+
+FastAPI + PostGIS. The web app no longer calls it.
+
+```bash
+cd backend
+cp .env.example .env
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload
+python -m pytest
 ```
+
+Needs `DATABASE_URL`, `API_KEY`, `SECRET_KEY` and `CORS_ORIGINS`. Sync, admin, auth, source
+classification and notification routes require the `X-API-Key` header.
